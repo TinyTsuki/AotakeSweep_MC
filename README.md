@@ -143,6 +143,8 @@
 实体过滤器表达式，为了方便说明，以下会将表达式称为 `AotakeEL`。
 其中支持 AotakeEL 的配置项有：`entityList`、`entityRedlist`、`catchEntity`、`chunkCheckEntityList`。
 
+在定时清理的 `BLACK` 模式下，用 `itemResource` 排除指定掉落物；`resource` 读取的是实体类型，所有掉落物在这里都是 `minecraft:item`。见[完整配置示例与超限说明](examples/entity-rules/#在定时清理中排除指定掉落物)。
+
 ### 例子
 
 #### 实体 ID
@@ -154,7 +156,7 @@
 #### AotakeEL
 
 1. [机械动力](https://github.com/Creators-of-Create/Create) 中正在被鼓风机处理的物品
-   `clazz, itemClazz, createProcessing = [CreateData.Processing.Time] -> clazz :> itemClazz && createProcessing > 0`
+   `isItem, createProcessing = [CreateData.Processing.Time] -> isItem && createProcessing != null && createProcessing > 0`
 2. [冰火传说](https://github.com/AlexModGuy/Ice_and_Fire) 中死亡的冰龙与火龙
    `resource, dead = <com.github.alexthe666.iceandfire.entity.EntityDragonBase:MODEL_DEAD> -> (resource == 'iceandfire:fire_dragon' || resource == 'iceandfire:ice_dragon') && dead == true`
 3. 从实体根反射读取嵌套字段（与 `<>` 区分：不经过 `DataParameter`）
@@ -203,7 +205,7 @@
 
 `namespace`、`path`、`resource` / `location` / `resourceLocation`、`clazz`、`clazzString`、`itemClazz`、`itemClazzString`、
 `name`、`displayName`、`customName`、`tick`、`num`、`dim` / `dimension`、`x` / `y` / `z`、`chunkX`、`chunkZ`、`hasOwner`、
-`ownerName`。未在此列出的单独标识符在表达式中值为 `null`。
+`ownerName`。在 2.1 中，`isItem` 判断是否为掉落物，`itemResource` 读取掉落物的物品 ID（其他实体返回 `null`）。
 
 #### 性能与缓存
 

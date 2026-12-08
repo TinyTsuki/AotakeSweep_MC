@@ -152,6 +152,8 @@ By default, use with the prefix `/aotake`.
 For convenience, entity filter expressions are called **`AotakeEL`** below.
 Configuration keys that support AotakeEL: `entityList`, `entityRedlist`, `catchEntity`, `chunkCheckEntityList`.
 
+To exclude specific dropped items from scheduled cleanup in `BLACK` mode, compare `itemResource` with the item ID. `resource` is the entity type, which is `minecraft:item` for all dropped items. The [configuration example and cap notes (Chinese)](../examples/entity-rules/#在定时清理中排除指定掉落物) cover both the per-type cap and the separate chunk cleanup list.
+
 ### Examples
 
 #### Entity ID
@@ -163,7 +165,7 @@ Configuration keys that support AotakeEL: `entityList`, `entityRedlist`, `catchE
 #### AotakeEL
 
 1. Items processed by a fan in [Create](https://github.com/Creators-of-Create/Create)
-   `clazz, itemClazz, createProcessing = [CreateData.Processing.Time] -> clazz :> itemClazz && createProcessing > 0`
+   `isItem, createProcessing = [CreateData.Processing.Time] -> isItem && createProcessing != null && createProcessing > 0`
 2. Dead ice/fire dragons in [Ice and Fire](https://github.com/AlexModGuy/Ice_and_Fire)
    `resource, dead = <com.github.alexthe666.iceandfire.entity.EntityDragonBase:MODEL_DEAD> -> (resource == 'iceandfire:fire_dragon' || resource == 'iceandfire:ice_dragon') && dead == true`
 3. Reflection from the entity root (unlike `<>`: never reads `DataParameter`)
@@ -215,7 +217,7 @@ declared on the left.
 
 `namespace`, `path`, `resource` / `location` / `resourceLocation`, `clazz`, `clazzString`, `itemClazz`,
 `itemClazzString`, `name`, `displayName`, `customName`, `tick`, `num`, `dim` / `dimension`, `x` / `y` / `z`, `chunkX`,
-`chunkZ`, `hasOwner`, `ownerName`. Any other bare identifier evaluates to `null`.
+`chunkZ`, `hasOwner`, `ownerName`. In 2.1, `isItem` identifies dropped-item entities and `itemResource` returns their item ID (`null` for other entities).
 
 #### Performance and caching
 

@@ -142,6 +142,8 @@
 説明の便宜上、エンティティフィルター式を **`AotakeEL`** と呼びます。
 AotakeEL をサポートする設定項目：`entityList`、`entityRedlist`、`catchEntity`、`chunkCheckEntityList`。
 
+定期掃除の `BLACK` モードで特定のドロップアイテムを除外するには、`itemResource` をアイテム ID と比較します。`resource` はエンティティの種類で、ドロップアイテムでは常に `minecraft:item` です。[設定例と上限の注意点（中国語）](../examples/entity-rules/#在定时清理中排除指定掉落物)には、種類別の上限とチャンク掃除の別リストについても記載しています。
+
 ### 例
 
 #### エンティティ ID
@@ -153,7 +155,7 @@ AotakeEL をサポートする設定項目：`entityList`、`entityRedlist`、`c
 #### AotakeEL
 
 1. [Create](https://github.com/Creators-of-Create/Create) でファン処理中のアイテム
-   `clazz, itemClazz, createProcessing = [CreateData.Processing.Time] -> clazz :> itemClazz && createProcessing > 0`
+   `isItem, createProcessing = [CreateData.Processing.Time] -> isItem && createProcessing != null && createProcessing > 0`
 2. [Ice and Fire](https://github.com/AlexModGuy/Ice_and_Fire) の死亡した氷竜・火竜
    `resource, dead = <com.github.alexthe666.iceandfire.entity.EntityDragonBase:MODEL_DEAD> -> (resource == 'iceandfire:fire_dragon' || resource == 'iceandfire:ice_dragon') && dead == true`
 3. エンティティ根からの反射（`<>` とは異なり **`DataParameter` を読まない**）
@@ -203,7 +205,7 @@ AotakeEL をサポートする設定項目：`entityList`、`entityRedlist`、`c
 
 `namespace`、`path`、`resource` / `location` / `resourceLocation`、`clazz`、`clazzString`、`itemClazz`、`itemClazzString`、
 `name`、`displayName`、`customName`、`tick`、`num`、`dim` / `dimension`、`x` / `y` / `z`、`chunkX`、`chunkZ`、`hasOwner`、
-`ownerName`。ここにない単独識別子は `null`。
+`ownerName`。2.1 では `isItem` でドロップアイテムかどうかを判定し、`itemResource` でアイテム ID を取得できます（他のエンティティでは `null`）。
 
 #### 性能・キャッシュ
 

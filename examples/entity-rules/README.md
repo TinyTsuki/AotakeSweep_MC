@@ -15,6 +15,28 @@
 
 **保护物品时请勿使用红名单。** 已进入清理范围的物品命中红名单后仍会被移除，只会跳过回收。强制清理选项也可能绕过已配置的过滤规则。
 
+## 在定时清理中排除指定掉落物
+
+在 2.1 中，`resource`（别名 `entityResource`）读取实体类型 ID。落在地上的魔力钻石和原版圆石都属于 `minecraft:item`，所以要按物品区分时应使用 `itemResource`。`isItem` 用来判断实体是否为掉落物。
+
+在服务端配置已有的 `[base.sweep]` 段中，按需修改这两个字段。下面保留箭、光灵箭和经验球的清理；普通掉落物照常清理，机械动力正在加工的物品、魔力钻石和星辉水晶不匹配这条掉落物规则。
+
+```toml
+entityListMode = "BLACK"
+entityList = [
+    "minecraft:arrow",
+    "minecraft:spectral_arrow",
+    "minecraft:experience_orb",
+    "tick, isItem, createProcessing = [CreateData.Processing.Time], itemResource -> tick >= 5 && isItem && (createProcessing == null || createProcessing <= 0) && itemResource != 'botania:mana_diamond' && itemResource != 'astralsorcery:rock_crystal'",
+]
+```
+
+- 每多排除一种物品，就在同一条规则末尾追加 `&& itemResource != '模组:物品'`。如果名单里还有其他会匹配该掉落物的条目（例如 `minecraft:item`），也要一并调整。
+- 先判断 `createProcessing == null`，再比较数值。普通掉落物可能没有这个 NBT 键；追加了自定义条件的规则不会自动获得原样内置规则的判空顺序修正。
+- `entityListLimit` 是另一道按实体类型计数的上限。未被名单选中的掉落物仍按 `minecraft:item` 归为同一类，超过上限时仍可能被清理。排除定时名单匹配也不会修改区块清理的 `chunkCheckEntityList` 和 `chunkCheckEntityListMode`。
+
+保存前备份配置；修改后重启服务端，检查日志是否有规则加载错误。用少量普通掉落物和一个要排除的物品测试一轮定时清理，再分别核对区块清理和超限场景。
+
 ## 在单文件规则中读取 NBT
 
 | 接口 | 用法 |

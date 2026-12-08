@@ -64,14 +64,18 @@
 		#Range: 0 ~ 604800000
 		sweepInterval = 600000
 		#实体过滤规则/ID 列表（与 entityListMode 配合）
+		#resource/entityResource 为实体类型；itemResource 为掉落物的物品 ID
 		#Entity filter rules / ids (used with entityListMode).
-		entityList = ["minecraft:arrow", "minecraft:spectral_arrow", "minecraft:experience_orb", "tick, clazz, itemClazz, createProcessing = [CreateData.Processing.Time] -> tick >= 5 && clazz :> itemClazz && (createProcessing <= 0 || createProcessing == null)"]
+		#resource/entityResource is the entity type; itemResource is the dropped item's ID.
+		entityList = ["minecraft:arrow", "minecraft:spectral_arrow", "minecraft:experience_orb", "tick, clazz, itemClazz, createProcessing = [CreateData.Processing.Time] -> tick >= 5 && clazz :> itemClazz && (createProcessing == null || createProcessing <= 0)"]
 		#名单模式：BLACK 仅清列表内；WHITE 清列表外
 		#List mode: BLACK clean listed only; WHITE clean unlisted.
 		#Allowed Values: WHITE, BLACK
 		entityListMode = "BLACK"
 		#单类型实体全服超过该数量时仍强制清理
+		#所有未被名单选中的掉落物按 minecraft:item 合并计数
 		#Global per-type cap; still clean when count exceeds this.
+		#Dropped items not selected by the list are counted together as minecraft:item.
 		#Range: > 1
 		entityListLimit = 250
 		#红名单：仅清理、不回收的实体规则/ID
@@ -124,7 +128,7 @@
 		#itemResource 为掉落物 ID
 		#Chunk-check entity rules/list
 		#resource/entityResource is the entity type; itemResource is the dropped-item ID
-		chunkCheckEntityList = ["customName, hasOwner, createProcessing = [CreateData.Processing.Time] -> customName != null || hasOwner || createProcessing > 0"]
+		chunkCheckEntityList = ["customName, hasOwner, createProcessing = [CreateData.Processing.Time] -> customName != null || hasOwner || (createProcessing != null && createProcessing > 0)"]
 		#WHITE：命中规则的实体受保护
 		#BLACK：仅清理命中规则的实体
 		#WHITE protects matching entities
