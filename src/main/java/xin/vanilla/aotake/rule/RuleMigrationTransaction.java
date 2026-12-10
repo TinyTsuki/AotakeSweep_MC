@@ -110,7 +110,7 @@ public final class RuleMigrationTransaction {
                         throw new IllegalArgumentException("Expected string at " + path + "[" + index + "]");
                     String rule = (String) item;
                     try {
-                        if (RuleCatalog.isResource(rule)) migrated.add(rule);
+                        if (RuleCatalog.isLiteralReference(rule)) migrated.add(rule);
                         else if (rule.startsWith("script:")) {
                             existing.validateReferences(Collections.singletonList(rule));
                             migrated.add(rule);

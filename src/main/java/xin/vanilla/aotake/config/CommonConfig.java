@@ -153,8 +153,8 @@ public class CommonConfig implements ConfigData {
         @ConfigEntry.BoundedLong(max = 7L * 24 * 60 * 60 * 1000)
         private long sweepInterval = 10L * 60 * 1000;
 
-        @ConfigEntry.Gui.Tooltip(zh_cn = "实体过滤名单（与 entityListMode 配合）\n填写实体 ID 或已加载的 script:规则ID",
-                en_us = "Entity filter list (used with entityListMode)\nUse entity IDs or locally loaded script:rule_id references")
+        @ConfigEntry.Gui.Tooltip(zh_cn = "实体过滤名单（与 entityListMode 配合）\n填写实体 ID、item:模组:物品 或已加载的 script:规则ID",
+                en_us = "Entity filter list (used with entityListMode)\nUse entity IDs, item:<namespace>:<path>, or locally loaded script:<id>")
         private List<String> entityList = defaultEntityList();
 
         @ConfigEntry.Gui.Tooltip(zh_cn = "名单模式：BLACK 仅清列表内；WHITE 清列表外", en_us = "List mode: BLACK clean listed only; WHITE clean unlisted.")
@@ -164,8 +164,8 @@ public class CommonConfig implements ConfigData {
         @ConfigEntry.BoundedDiscrete(min = 1)
         private int entityListLimit = 250;
 
-        @ConfigEntry.Gui.Tooltip(zh_cn = "红名单：仅清理、不回收\n填写实体 ID 或已加载的 script:规则ID",
-                en_us = "Redlist: clean without recycling\nUse entity IDs or locally loaded script:rule_id references")
+        @ConfigEntry.Gui.Tooltip(zh_cn = "红名单：仅清理、不回收\n填写实体 ID、item:模组:物品 或已加载的 script:规则ID",
+                en_us = "Redlist: clean without recycling\nUse entity IDs, item:<namespace>:<path>, or locally loaded script:<id>")
         private List<String> entityRedlist = new ArrayList<>();
     }
 
@@ -211,8 +211,8 @@ public class CommonConfig implements ConfigData {
         @ConfigEntry.Gui.Tooltip(zh_cn = "DEFAULT：总实体超阈值；ADVANCED：单类型超阈值", en_us = "DEFAULT: total count; ADVANCED: per-type count.")
         private EnumChunkCheckMode chunkCheckMode = EnumChunkCheckMode.ADVANCED;
 
-        @ConfigEntry.Gui.Tooltip(zh_cn = "区块检测名单\n填写实体 ID 或已加载的 script:规则ID",
-                en_us = "Chunk-check entity list\nUse entity IDs or locally loaded script:rule_id references")
+        @ConfigEntry.Gui.Tooltip(zh_cn = "区块检测名单\n填写实体 ID、item:模组:物品 或已加载的 script:规则ID",
+                en_us = "Chunk-check entity list\nUse entity IDs, item:<namespace>:<path>, or locally loaded script:<id>")
         private List<String> chunkCheckEntityList = defaultChunkCheckEntityList();
 
         @ConfigEntry.Gui.Tooltip(zh_cn = "WHITE：命中规则的实体受保护\nBLACK：仅清理命中规则的实体",
@@ -496,7 +496,7 @@ public class CommonConfig implements ConfigData {
                 .sweepWarningVoiceVolume(33)
                 .sweepInterval(10L * 60 * 1000)
                 .entityList(defaultEntityList())
-                .entityListMode(EnumListType.WHITE)
+                .entityListMode(EnumListType.BLACK)
                 .entityListLimit(250)
                 .entityRedlist(new ArrayList<>());
         c.base().safe()
