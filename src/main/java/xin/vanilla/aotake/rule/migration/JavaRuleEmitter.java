@@ -21,8 +21,7 @@ public final class JavaRuleEmitter {
     private final RuleBindingPlan plan;
     private final Map<String, String> literals = new HashMap<>();
     private final List<String> adjustments = new ArrayList<>();
-    private final boolean defaultCreate, defaultProtection;
-    private static final String CREATE_SHAPE = "((tick>=5)&&(clazz:>itemClazz))&&(($create<=0)||($create==null))";
+    private final boolean defaultProtection;
     private static final String PROTECT_SHAPE = "((customName!=null)||hasOwner)||($create>0)";
 
     private JavaRuleEmitter(RuleAst ast, RuleBindingPlan plan) {
@@ -30,7 +29,6 @@ public final class JavaRuleEmitter {
         this.plan = plan;
         for (Declaration d : ast.declarations) if (d.kind.equals("literal")) literals.put(d.name, d.payload);
         String shape = shape(ast.expression);
-        defaultCreate = shape.equals("(" + CREATE_SHAPE + ")");
         defaultProtection = shape.equals("(" + PROTECT_SHAPE + ")");
     }
 
@@ -140,9 +138,9 @@ public final class JavaRuleEmitter {
 
     private Value binary(Node n, Set<String> nonnull) {
         Node left = n.args.get(0), right = n.args.get(1);
-        // Only the two shipped rules get a documented null-order correction.
-        if (defaultCreate && n.op.equals("||") && shape(n).equals("(($create<=0)||($create==null))")) {
-            adjustments.add("Default Create rule: test missing processing time before comparison");
+        // The old Create check can occur inside a longer custom cleanup rule.
+        if (n.op.equals("||") && shape(n).equals("(($create<=0)||($create==null))")) {
+            adjustments.add("Create rule: test missing processing time before comparison");
             return binary(new Node("||", "", n.offset, right, left), nonnull);
         }
         if (defaultProtection && n.op.equals(">") && shape(n).equals("($create>0)") && !nonnull.contains(left.text)) {
