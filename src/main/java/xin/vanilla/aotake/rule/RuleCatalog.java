@@ -22,6 +22,8 @@ import java.util.regex.Pattern;
 public final class RuleCatalog {
     private static final Pattern ID = Pattern.compile("[a-z0-9][a-z0-9_-]{0,79}");
     private static final Pattern RESOURCE = Pattern.compile("(?:[a-z0-9_.-]+|\\*):(?:[a-z0-9_./-]+|\\*)");
+    private static final Pattern ITEM_ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
+    static final String ITEM_SELECTOR_PREFIX = "item:";
     private final Map<String, RuleSource> sources;
     private final Map<String, byte[]> files;
     private final Map<String, byte[]> localFiles;
@@ -58,6 +60,15 @@ public final class RuleCatalog {
         return rule != null && RESOURCE.matcher(rule).matches() && !rule.startsWith("script:");
     }
 
+    static boolean isItemSelector(String rule) {
+        return rule != null && rule.startsWith(ITEM_SELECTOR_PREFIX)
+                && ITEM_ID.matcher(rule.substring(ITEM_SELECTOR_PREFIX.length())).matches();
+    }
+
+    static boolean isLiteralReference(String rule) {
+        return isResource(rule) || isItemSelector(rule);
+    }
+
     public static String requireId(String id) {
         if (id == null || !ID.matcher(id).matches()) throw new IllegalArgumentException("Invalid script id: " + id);
         return id;
@@ -67,10 +78,14 @@ public final class RuleCatalog {
         for (Object item : rules) {
             if (!(item instanceof String)) throw new IllegalArgumentException("Rule entries must be strings");
             String rule = (String) item;
-            if (isResource(rule)) continue;
-            if (!rule.startsWith("script:") || !sources.containsKey(requireId(rule.substring(7)))) {
-                throw new IllegalArgumentException("Only resource rules or locally approved script IDs are allowed: " + rule);
-            }
+            if (isLiteralReference(rule)) continue;
+            if (!rule.startsWith("script:")) throw new IllegalArgumentException(
+                    "Use an entity ID, item:<namespace>:<path>, or locally approved script:<id>. "
+                            + "Put legacy AotakeEL in the server TOML and reload locally: " + rule);
+            String id = requireId(rule.substring(7));
+            if (!sources.containsKey(id)) throw new IllegalArgumentException(
+                    "Unknown local entity rule " + rule + ". Put its .java file in config/vanilla.xin/aotake_sweep/scripts/ "
+                            + "(not rules/scripts/), then reload. The script ID is the lowercase filename without .java.");
         }
     }
 
