@@ -59,6 +59,10 @@ public final class RuleGeneration<S> {
                             String scriptId = reference.substring(7);
                             rule = Objects.requireNonNull(compiled.get(scriptId), "Compiled rule missing: " + scriptId);
                             plan = catalog.sources().get(scriptId).bindings();
+                        } else if (RuleCatalog.isItemSelector(reference)) {
+                            String itemId = reference.substring(RuleCatalog.ITEM_SELECTOR_PREFIX.length());
+                            rule = context -> context.isItem() && itemId.equals(context.entity().itemResourceId());
+                            plan = RuleBindingPlan.defaults();
                         } else {
                             int colon = reference.indexOf(':');
                             namespace = reference.substring(0, colon);
