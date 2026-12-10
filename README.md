@@ -145,6 +145,8 @@
 
 在定时清理的 `BLACK` 模式下，用 `itemResource` 排除指定掉落物；`resource` 读取的是实体类型，所有掉落物在这里都是 `minecraft:item`。见[完整配置示例与超限说明](examples/entity-rules/#在定时清理中排除指定掉落物)。
 
+2.1.1 起，直接匹配一种掉落物可以在现有名单里填写 `item:minecraft:sand`。手写表达式进行相等比较时用 `==`；服务端本地 TOML 中合法的表达式会在规则加载成功后改写为脚本引用。见[配置例子](examples/entity-rules/#直接在配置名单中匹配物品)与[自动迁移说明](examples/entity-rules/#在-toml-中编写-aotakeel)。
+
 ### 例子
 
 #### 实体 ID
@@ -167,7 +169,7 @@
 ### 说明
 
 1. 可以仅由实体 ID 组成，如 [例子](#实体-id)。
-2. 实体 ID 会自动转换为 AotakeEL，如：
+2. 实体 ID 会原样保留，匹配效果与下列 AotakeEL 等价：
     1. `minecraft:arrow` 等同于 `resource -> resource == 'minecraft:arrow'`
        或 `namespace, path -> namespace == 'minecraft' && path == 'arrow'`
     2. `diligentstalker:*` 等同于 `namespace -> namespace == 'diligentstalker'`

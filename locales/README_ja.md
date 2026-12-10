@@ -144,6 +144,8 @@ AotakeEL をサポートする設定項目：`entityList`、`entityRedlist`、`c
 
 定期掃除の `BLACK` モードで特定のドロップアイテムを除外するには、`itemResource` をアイテム ID と比較します。`resource` はエンティティの種類で、ドロップアイテムでは常に `minecraft:item` です。[設定例と上限の注意点（中国語）](../examples/entity-rules/#在定时清理中排除指定掉落物)には、種類別の上限とチャンク掃除の別リストについても記載しています。
 
+2.1.1 以降は、既存のルールリストに `item:minecraft:sand` と記述してドロップした砂に一致させられます。AotakeEL の等値比較には `==` を使います。サーバーのローカル TOML の式はルールの読み込みに成功すると、元の設定をバックアップしたうえで生成されたスクリプトへの参照に置き換わります。[設定例（中国語）](../examples/entity-rules/#直接在配置名单中匹配物品)を参照してください。
+
 ### 例
 
 #### エンティティ ID
@@ -166,7 +168,7 @@ AotakeEL をサポートする設定項目：`entityList`、`entityRedlist`、`c
 ### 説明
 
 1. エンティティ ID のみの行も可。[エンティティ ID](#エンティティ-id) を参照。
-2. エンティティ ID は AotakeEL に自動展開されます。例：
+2. エンティティ ID は設定にそのまま残り、次の AotakeEL と同じ対象に一致します。
     1. `minecraft:arrow` → `resource -> resource == 'minecraft:arrow'` または
        `namespace, path -> namespace == 'minecraft' && path == 'arrow'`
     2. `diligentstalker:*` → `namespace -> namespace == 'diligentstalker'`

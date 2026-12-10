@@ -67,6 +67,8 @@
 		#resource/entityResource 为实体类型；itemResource 为掉落物的物品 ID
 		#Entity filter rules / ids (used with entityListMode).
 		#resource/entityResource is the entity type; itemResource is the dropped item's ID.
+		#2.1.1 起用 item:minecraft:sand 匹配掉落的沙子；AotakeEL 相等比较用 ==。
+		#Since 2.1.1, item:minecraft:sand matches dropped sand. Use == for equality in AotakeEL.
 		entityList = ["minecraft:arrow", "minecraft:spectral_arrow", "minecraft:experience_orb", "tick, clazz, itemClazz, createProcessing = [CreateData.Processing.Time] -> tick >= 5 && clazz :> itemClazz && (createProcessing == null || createProcessing <= 0)"]
 		#名单模式：BLACK 仅清列表内；WHITE 清列表外
 		#List mode: BLACK clean listed only; WHITE clean unlisted.
@@ -80,6 +82,7 @@
 		entityListLimit = 250
 		#红名单：仅清理、不回收的实体规则/ID
 		#Redlist: entities to clean without recycling.
+		#示例 / Example (2.1.1+): entityRedlist = ["item:minecraft:sand"]
 		entityRedlist = []
 
 	#安全方块与实体豁免

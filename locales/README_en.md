@@ -154,6 +154,8 @@ Configuration keys that support AotakeEL: `entityList`, `entityRedlist`, `catchE
 
 To exclude specific dropped items from scheduled cleanup in `BLACK` mode, compare `itemResource` with the item ID. `resource` is the entity type, which is `minecraft:item` for all dropped items. The [configuration example and cap notes (Chinese)](../examples/entity-rules/#在定时清理中排除指定掉落物) cover both the per-type cap and the separate chunk cleanup list.
 
+Starting with 2.1.1, use `item:minecraft:sand` in an existing rule list to match dropped sand. In AotakeEL, use `==` for equality. On successful loading, expressions in the local server TOML are backed up and replaced with generated script references. See the [examples (Chinese)](../examples/entity-rules/#直接在配置名单中匹配物品).
+
 ### Examples
 
 #### Entity ID
@@ -176,7 +178,7 @@ To exclude specific dropped items from scheduled cleanup in `BLACK` mode, compar
 ### Notes
 
 1. A rule can be **only** an entity id; see [Entity ID](#entity-id).
-2. Entity ids are expanded to AotakeEL, e.g.:
+2. Entity IDs stay as written and match the same entities as these AotakeEL expressions:
     1. `minecraft:arrow` → `resource -> resource == 'minecraft:arrow'` or
        `namespace, path -> namespace == 'minecraft' && path == 'arrow'`
     2. `diligentstalker:*` → `namespace -> namespace == 'diligentstalker'`

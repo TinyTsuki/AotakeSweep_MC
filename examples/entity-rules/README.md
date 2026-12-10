@@ -15,6 +15,28 @@
 
 **保护物品时请勿使用红名单。** 已进入清理范围的物品命中红名单后仍会被移除，只会跳过回收。强制清理选项也可能绕过已配置的过滤规则。
 
+## 直接在配置名单中匹配物品
+
+竹叶清 2.1.1 起，定时清理名单、区块清理名单和红名单可直接写 `item:命名空间:物品路径`，无需安装脚本。裸 ID（如 `minecraft:arrow`）仍按实体类型匹配。
+
+例如，在现有的 `[base.sweep]` 段中设置下面这项，沙子若已被选中清理，将跳过回收：
+
+```toml
+entityRedlist = ["item:minecraft:sand"]
+```
+
+这个写法只决定**匹配谁**：定时和区块的实体名单在 `BLACK` 模式下清理匹配项，在 `WHITE` 模式下保护匹配项。数量超限规则保持独立。不要把红名单当成掉落物保护名单。
+
+## 在 TOML 中编写 AotakeEL
+
+同一个红名单示例也可以用 AotakeEL 表示。箭头右侧比较是否相等使用 `==`；单个 `=` 用在箭头左侧的变量绑定，例如 `createProcessing = [CreateData.Processing.Time]`。
+
+```toml
+entityRedlist = ["itemResource -> itemResource == 'minecraft:sand'"]
+```
+
+将表达式写入**服务端**的 `config/aotake_sweep-common.toml`。服务端读取配置后，竹叶清会在规则加载时解析、编译并备份原 TOML。成功后表达式会被回写为 `script:legacy_<哈希>`；解析或编译失败时原条目保留，可在日志中查看出错的名单和位置。裸实体 ID、`item:...` 和已加载的 `script:...` 引用不会重新生成脚本。原配置备份位于 `config/vanilla.xin/aotake_sweep/backups/rule-migration/<迁移编号>/original.config`。
+
 ## 在定时清理中排除指定掉落物
 
 在 2.1 中，`resource`（别名 `entityResource`）读取实体类型 ID。落在地上的魔力钻石和原版圆石都属于 `minecraft:item`，所以要按物品区分时应使用 `itemResource`。`isItem` 用来判断实体是否为掉落物。
@@ -32,7 +54,7 @@ entityList = [
 ```
 
 - 每多排除一种物品，就在同一条规则末尾追加 `&& itemResource != '模组:物品'`。如果名单里还有其他会匹配该掉落物的条目（例如 `minecraft:item`），也要一并调整。
-- 先判断 `createProcessing == null`，再比较数值。普通掉落物可能没有这个 NBT 键；追加了自定义条件的规则不会自动获得原样内置规则的判空顺序修正。
+- 先判断 `createProcessing == null`，再比较数值。普通掉落物可能没有这个 NBT 键。2.1.1 迁移时也会修正长规则中的旧写法 `createProcessing <= 0 || createProcessing == null`。
 - `entityListLimit` 是另一道按实体类型计数的上限。未被名单选中的掉落物仍按 `minecraft:item` 归为同一类，超过上限时仍可能被清理。排除定时名单匹配也不会修改区块清理的 `chunkCheckEntityList` 和 `chunkCheckEntityListMode`。
 
 保存前备份配置；修改后重启服务端，检查日志是否有规则加载错误。用少量普通掉落物和一个要排除的物品测试一轮定时清理，再分别核对区块清理和超限场景。
