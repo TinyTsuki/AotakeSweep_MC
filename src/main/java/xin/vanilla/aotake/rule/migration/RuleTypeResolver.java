@@ -53,6 +53,9 @@ public final class RuleTypeResolver {
             case "dim":
                 type = String.class;
                 break;
+            case "itemResourceId":
+                key = "itemResource";
+                // fall through
             case "itemResource":
             case "customName":
             case "ownerName":
