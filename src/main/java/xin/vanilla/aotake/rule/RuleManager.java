@@ -281,7 +281,7 @@ public final class RuleManager<S> implements AutoCloseable {
                 Object value = values.get(path);
                 if (!(value instanceof List)) throw new IllegalArgumentException("Expected rule list: " + path);
                 for (Object rule : (List<?>) value)
-                    if (!(rule instanceof String) || !RuleCatalog.isResource((String) rule))
+                    if (!(rule instanceof String) || !RuleCatalog.isLiteralReference((String) rule))
                         throw new IllegalArgumentException("Rule has not been locally approved: " + rule);
             }
     }
