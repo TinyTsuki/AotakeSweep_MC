@@ -214,7 +214,7 @@ public final class ChunkVaultSession {
     private static ItemStack tryFillSimpleContainer(SimpleContainer SimpleContainer, ItemStack stack) {
         for (int i = 0; i < SimpleContainer.getContainerSize(); i++) {
             ItemStack slot = SimpleContainer.getItem(i);
-            if (ItemStack.isSame(slot, stack) && slot.getCount() < slot.getMaxStackSize()) {
+            if (ItemStack.isSame(slot, stack) && ItemStack.tagMatches(slot, stack) && slot.getCount() < slot.getMaxStackSize()) {
                 int transferable = Math.min(stack.getCount(), slot.getMaxStackSize() - slot.getCount());
                 slot.grow(transferable);
                 stack.shrink(transferable);
