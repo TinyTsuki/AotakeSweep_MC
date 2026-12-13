@@ -136,6 +136,8 @@ public final class ChunkVaultStorage {
     public static void flushPending(@Nullable MinecraftServer server) {
         if (server == null || PENDING.isEmpty()) return;
         for (String vaultId : new ArrayList<>(PENDING.keySet())) {
+            Path dir = getVaultDirOrNull();
+            if (dir == null || Files.exists(VaultTransfer.reservation(dir.resolve(vaultId + ".nbt")))) continue;
             List<ItemStack> batch = PENDING.remove(vaultId);
             if (batch == null || batch.isEmpty()) continue;
             appendItemsToFile(server, vaultId, batch);
@@ -151,6 +153,7 @@ public final class ChunkVaultStorage {
         Path file = dir.resolve(vaultId + ".nbt");
         synchronized (lockFor(vaultId)) {
             try {
+                if (Files.exists(VaultTransfer.reservation(file))) throw new IllegalStateException("Vault in transfer");
                 Files.createDirectories(dir);
                 CompoundTag root = Files.exists(file)
                         ? NBTUtils.readCompressed(file.toFile())
@@ -217,6 +220,7 @@ public final class ChunkVaultStorage {
         Path file = dir.resolve(vaultId + ".nbt");
         synchronized (lockFor(vaultId)) {
             try {
+                if (Files.exists(VaultTransfer.reservation(file))) throw new IllegalStateException("Vault in transfer");
                 Files.createDirectories(dir);
                 CompoundTag root = Files.exists(file)
                         ? NBTUtils.readCompressed(file.toFile())
@@ -300,6 +304,7 @@ public final class ChunkVaultStorage {
                 String name = p.getFileName().toString();
                 if (!name.endsWith(".nbt")) continue;
                 String id = name.substring(0, name.length() - 4);
+                if (ChunkVaultSession.inUse(id) || Files.exists(VaultTransfer.reservation(p))) continue;
                 LocalDate fileDay = parseLeadingDate(id);
                 if (fileDay != null && fileDay.isBefore(cutoff)) {
                     Files.deleteIfExists(p);
