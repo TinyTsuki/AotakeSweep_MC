@@ -1,5 +1,6 @@
 package xin.vanilla.aotake.data.world;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NonNull;
 import net.minecraft.entity.player.PlayerEntity;
@@ -29,6 +30,7 @@ import xin.vanilla.banira.common.data.WorldCoordinate;
 import xin.vanilla.banira.common.enums.EnumMCColor;
 import xin.vanilla.banira.common.util.DateUtils;
 
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -41,7 +43,22 @@ import java.util.List;
 public class WorldTrashData extends WorldCapabilityData {
     private static final String DATA_NAME = "world_trash_data";
 
-    private List<Inventory> inventoryList = new ArrayList<>();
+    @Getter(AccessLevel.NONE)
+    private final List<Inventory> savedPages = new ArrayList<>();
+
+    // Sweep jobs retain this view across config reloads. Only persistence sees hidden pages.
+    private final List<Inventory> inventoryList = new AbstractList<Inventory>() {
+        @Override
+        public Inventory get(int index) {
+            if (index < 0 || index >= size()) throw new IndexOutOfBoundsException(String.valueOf(index));
+            return savedPages.get(index);
+        }
+
+        @Override
+        public int size() {
+            return Math.min(savedPages.size(), CommonConfig.get().base().dustbin().dustbinPageLimit());
+        }
+    };
 
     /**
      * 掉落物列表
@@ -83,12 +100,11 @@ public class WorldTrashData extends WorldCapabilityData {
             }
         }
 
-        this.inventoryList = new ArrayList<>();
+        savedPages.clear();
         ListNBT inventoryListNBT = nbt.getList("inventoryList", 9);
         for (INBT inbt : inventoryListNBT) {
-            Inventory inventory = new Inventory(6 * 9);
+            Inventory inventory = appendPage();
             inventory.fromTag((ListNBT) inbt);
-            this.inventoryList.add(inventory);
         }
 
     }
@@ -116,7 +132,7 @@ public class WorldTrashData extends WorldCapabilityData {
         statistics.flush(BaniraServer.currentAs(MinecraftServer.class));
 
         ListNBT inventoryNBT = new ListNBT();
-        for (Inventory inventory : this.getInventoryList()) {
+        for (Inventory inventory : savedPages) {
             inventoryNBT.add(inventory.createTag());
         }
         nbt.put("inventoryList", inventoryNBT);
@@ -146,27 +162,30 @@ public class WorldTrashData extends WorldCapabilityData {
         return world.getDataStorage().computeIfAbsent(WorldTrashData::new, DATA_NAME);
     }
 
+    Inventory appendPage() {
+        int index = savedPages.size();
+        Inventory inventory = new Inventory(TransferPages.SIZE) {
+            @Override
+            public boolean stillValid(PlayerEntity player) {
+                return index < inventoryList.size() && super.stillValid(player);
+            }
+        };
+        savedPages.add(inventory);
+        return inventory;
+    }
+
     public static INamedContainerProvider getTrashContainer(ServerPlayerEntity player, int page) {
         int limit = CommonConfig.get().base().dustbin().dustbinPageLimit();
-        List<Inventory> inventories = get().getInventoryList();
-        int size = inventories.size();
-        if (inventories.isEmpty() || size < limit) {
-            for (int i = 0; i < limit - size; i++) {
-                inventories.add(new Inventory(6 * 9));
-            }
-        } else if (size > limit) {
-            for (int i = size - limit; i > 0; i--) {
-                inventories.remove(inventories.size() - 1);
-            }
-        }
-
         if (page < 1 || page > limit) {
             return null;
         }
 
+        WorldTrashData trash = get();
+        while (trash.savedPages.size() < limit) trash.appendPage();
+
         // 将当前页垃圾箱填充满
-        Inventory inventory = inventories.get(page - 1);
-        ConcurrentShuffleList<KeyValue<WorldCoordinate, ItemStack>> drops = get().getDropList();
+        Inventory inventory = trash.getInventoryList().get(page - 1);
+        ConcurrentShuffleList<KeyValue<WorldCoordinate, ItemStack>> drops = trash.getDropList();
 
         fillInventory(inventory, drops);
 
