@@ -64,7 +64,7 @@ public final class TransferCommand {
                            ServerLevel level, Direction side) throws CommandSyntaxException {
         String id = vault ? StringArgumentType.getString(ctx, "id") : "";
         if (vault && id.isEmpty()) return WorldTransfer.reply(ctx.getSource(), false, "vault");
-        return WorldTransfer.start(ctx.getSource(), level, BlockPosArgument.getBlockPos(ctx, "pos"),
+        return WorldTransfer.start(ctx.getSource(), level, ctx.getArgument("pos", net.minecraft.commands.arguments.coordinates.Coordinates.class).getBlockPos(ctx.getSource()),
                 side, id, StringArgumentType.getString(ctx, "pages"), importing);
     }
 
