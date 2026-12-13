@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 
 public final class ChunkVaultCommand {
 
-    private static final SuggestionProvider<CommandSourceStack> VAULT_ID_SUGGEST = (context, builder) -> {
+    static final SuggestionProvider<CommandSourceStack> VAULT_ID_SUGGEST = (context, builder) -> {
         if (!AotakeServerRuntime.isRunning()) {
             return builder.buildFuture();
         }
