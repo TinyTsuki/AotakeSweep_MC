@@ -64,7 +64,7 @@ public final class TransferCommand {
                            ServerLevel level, Direction side) throws CommandSyntaxException {
         String id = vault ? StringArgumentType.getString(ctx, "id") : "";
         if (vault && id.isEmpty()) return WorldTransfer.reply(ctx.getSource(), false, "vault");
-        return WorldTransfer.start(ctx.getSource(), level, BlockPosArgument.getBlockPos(ctx, "pos"),
+        return WorldTransfer.start(ctx.getSource(), level, ctx.getArgument("pos", net.minecraft.commands.arguments.coordinates.Coordinates.class).getBlockPos(ctx.getSource()),
                 side, id, StringArgumentType.getString(ctx, "pages"), importing);
     }
 
@@ -81,7 +81,7 @@ public final class TransferCommand {
         CompoundTag mark = tool.getOrCreateTagElement(MARK);
         mark.putString("Vault", id);
         mark.putString("Pages", selection);
-        tool.setHoverName(Component.literal("Aotake | " + (vault ? id : "Dustbin") + " | " + selection));
+        tool.setHoverName(new net.minecraft.network.chat.TextComponent("Aotake | " + (vault ? id : "Dustbin") + " | " + selection));
         if (!player.getInventory().add(tool)) return WorldTransfer.reply(source, false, "full");
         return WorldTransfer.reply(source, true, "tool");
     }
