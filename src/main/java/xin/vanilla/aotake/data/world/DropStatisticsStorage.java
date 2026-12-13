@@ -1,8 +1,5 @@
 package xin.vanilla.aotake.data.world;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.apache.logging.log4j.LogManager;
@@ -11,10 +8,8 @@ import xin.vanilla.aotake.AotakeSweep;
 import xin.vanilla.aotake.config.CommonConfig;
 import xin.vanilla.aotake.data.DropStatistics;
 import xin.vanilla.banira.api.BaniraDataPaths;
-import xin.vanilla.banira.common.util.JsonUtils;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -96,75 +91,107 @@ public class DropStatisticsStorage {
     }
 
     /**
-     * 从指定日期的 JSON 文件加载统计数据
+     * Explicit history queries may materialize a day. World loading never does.
      */
     public static Queue<DropStatistics> loadByDate(MinecraftServer server, String dateStr) {
         Queue<DropStatistics> result = new ConcurrentLinkedQueue<>();
-        if (server == null) return result;
-
+        if (server == null || !enabled()) return result;
         try {
-            if (!CommonConfig.get().base().dustbin().dustbinPersistent()) return result;
-            if (CommonConfig.get().base().dustbin().dropStatsFileLimit() < 0) return result;
-        } catch (Throwable ignored) {
-        }
-
-        Path file = getStatsFile(server, dateStr);
-        if (!Files.exists(file)) return result;
-
-        try {
-            String content = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
-            JsonObject root = JsonUtils.parseObject(content);
-            if (root == null || !root.has("entries")) return result;
-
-            JsonArray entries = root.getAsJsonArray("entries");
-            for (JsonElement el : entries) {
-                if (el.isJsonObject()) {
-                    result.add(DropStatistics.fromJson(el.getAsJsonObject()));
-                }
-            }
-        } catch (Exception e) {
-            LOGGER.warn("Failed to load drop statistics from {}: {}", file, e.getMessage());
+            DailyDropLog.read(getStatsFile(server, dateStr), result::add);
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Failed to read drop statistics for {}", dateStr, e);
         }
         return result;
     }
 
-    /**
-     * 将统计数据保存至指定日期的 JSON 文件
-     */
-    public static void saveByDate(MinecraftServer server, String dateStr, Queue<DropStatistics> dropCount) {
-        if (server == null) return;
-
-        try {
-            if (!CommonConfig.get().base().dustbin().dustbinPersistent()) return;
-            if (CommonConfig.get().base().dustbin().dropStatsFileLimit() < 0) return;
-        } catch (Throwable ignored) {
+    public static void saveByDate(MinecraftServer server, String dateStr, Queue<DropStatistics> rows) {
+        if (server != null && enabled() && rows != null && !rows.isEmpty()) {
+            write(server, dateStr, rows, false);
         }
+    }
 
-        if (dropCount == null || dropCount.isEmpty()) return;
+    private static boolean enabled() {
+        return CommonConfig.get().base().dustbin().dustbinPersistent()
+                && CommonConfig.get().base().dustbin().dropStatsFileLimit() >= 0;
+    }
 
-        Path dir = getStatsDir(server);
+    static boolean migrate(MinecraftServer server, String date, int count, java.util.function.IntFunction<DropStatistics> read) {
+        if (count == 0) return true;
+        if (server == null || !enabled()) return false;
+        Path file = getStatsFile(server, date);
+        if (Files.isRegularFile(file)) return true;
+        return write(server, date, () -> java.util.stream.IntStream.range(0, count).mapToObj(read).iterator(), false);
+    }
+
+    private static boolean write(MinecraftServer server, String date, Iterable<DropStatistics> rows, boolean append) {
         try {
-            Files.createDirectories(dir);
-        } catch (IOException e) {
-            LOGGER.warn("Failed to create drop statistics directory {}: {}", dir, e.getMessage());
+            Path file = getStatsFile(server, date);
+            DailyDropLog.write(file, date, rows, append);
+            // Once staged, a failed replay must not cause the caller to submit this batch again.
+            try {
+                DailyDropLog.replay(file);
+            } catch (IOException | RuntimeException delayed) {
+                LOGGER.warn("Drop statistics batch saved for retry: {}", file, delayed);
+            }
+            return true;
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn("Cannot store drop statistics for {}", date, e);
+            return false;
+        }
+    }
+
+    private static final int BATCH_SIZE = 2048;
+    private final List<DropStatistics> pending = new java.util.ArrayList<>();
+    private String lastPruned;
+    private long retryAfter;
+    private int skipped;
+
+    synchronized void record(MinecraftServer server, DropStatistics stat) {
+        if (pending.size() == BATCH_SIZE) {
+            flush(server);
+            if (pending.size() == BATCH_SIZE) {
+                if (skipped++ == 0)
+                    LOGGER.warn("Statistics buffer full; skipping new statistics until storage recovers");
+                return;
+            }
+        }
+        pending.add(stat);
+    }
+
+    synchronized void flush(MinecraftServer server) {
+        if (pending.isEmpty() || server == null) return;
+        if (!enabled()) {
+            pending.clear();
             return;
         }
-
-        Path file = dir.resolve(dateStr + ".json");
-        JsonObject root = new JsonObject();
-        root.addProperty("date", dateStr);
-        JsonArray entries = new JsonArray();
-        dropCount.forEach(stat -> entries.add(stat.toJson()));
-        root.add("entries", entries);
-
-        try {
-            Files.write(file, JsonUtils.PRETTY_GSON.toJson(root).getBytes(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            LOGGER.warn("Failed to save drop statistics to {}: {}", file, e.getMessage());
+        if (System.currentTimeMillis() < retryAfter) return;
+        while (!pending.isEmpty()) {
+            java.time.ZoneId zone = java.time.ZoneId.systemDefault();
+            java.time.LocalDate date = java.time.Instant.ofEpochMilli(pending.get(0).getTime()).atZone(zone).toLocalDate();
+            long end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+            long start = date.atStartOfDay(zone).toInstant().toEpochMilli();
+            int count = 1;
+            while (count < pending.size()) {
+                long time = pending.get(count).getTime();
+                if (time < start || time >= end) break;
+                count++;
+            }
+            List<DropStatistics> batch = pending.subList(0, count);
+            String day = date.toString();
+            if (!write(server, day, batch, true)) {
+                retryAfter = System.currentTimeMillis() + 30000L;
+                return;
+            }
+            batch.clear();
+            if (skipped != 0) {
+                LOGGER.warn("Storage recovered; skipped {} drop statistics", skipped);
+                skipped = 0;
+            }
+            if (!day.equals(lastPruned)) {
+                pruneOldFiles(server);
+                lastPruned = day;
+            }
         }
-
-        // 超出文件数量上限时删除最旧的文件
-        pruneOldFiles(server);
     }
 
     /**
@@ -182,9 +209,9 @@ public class DropStatisticsStorage {
         Path dir = getStatsDir(server);
         if (!Files.exists(dir)) return;
 
-        try {
-            List<Path> files = Files.list(dir)
-                    .filter(p -> Files.isRegularFile(p) && p.toString().endsWith(".json"))
+        try (Stream<Path> paths = Files.list(dir)) {
+            List<Path> files = paths
+                    .filter(p -> Files.isRegularFile(p) && p.getFileName().toString().matches("[0-9]{4}-[0-9]{2}-[0-9]{2}\\.json"))
                     .sorted(Comparator.comparing(Path::getFileName, Comparator.naturalOrder()))
                     .collect(Collectors.toList());
 
@@ -192,6 +219,7 @@ public class DropStatisticsStorage {
             if (toDelete <= 0) return;
 
             for (int i = 0; i < toDelete; i++) {
+                DailyDropLog.replay(files.get(i));
                 Files.deleteIfExists(files.get(i));
                 LOGGER.debug("Pruned old drop statistics file: {}", files.get(i).getFileName());
             }
