@@ -15,6 +15,8 @@ $translations = @{
     "特性" = @("Features", "特徴")
     "配置说明" = @("Configuration", "設定")
     "通用部分" = @("Shared Files", "共通ファイル")
+    "绑定回收容器" = @("Container deposits", "回収先の登録")
+    "手动批量转移" = @("Manual bulk transfers", "アイテムの一括移動")
     "模组部分" = @("Mod Files", "モジュールファイル")
     "服务端配置要点（垃圾箱相关）" = @("Server Configuration Highlights (Dustbin)", "サーバー設定の要点（ゴミ箱関連）")
     "作为依赖接入" = @("Using Banira as a Dependency", "依存 MOD としての導入")
@@ -78,10 +80,13 @@ function ConvertTo-MarkdownAnchor {
 function Assert-TocMatchesHeadings {
     param([string]$Path)
 
-    $headings = @(Get-Headings $Path | Where-Object { $_.Level -eq 2 -and $_.Text -ne "TODO" })
+    $listedSections = @("绑定回收容器", "手动批量转移") + $translations["绑定回收容器"] + $translations["手动批量转移"]
+    $headings = @(Get-Headings $Path | Where-Object {
+        ($_.Level -eq 2 -and $_.Text -ne "TODO") -or ($_.Level -eq 3 -and $_.Text -in $listedSections)
+    })
     $entries = Get-TocEntries $Path
     if ($headings.Count -ne $entries.Count) {
-        throw "TOC entry count differs from H2 headings in ${Path}: toc=$($entries.Count), headings=$($headings.Count)"
+        throw "TOC entry count differs from listed headings in ${Path}: toc=$($entries.Count), headings=$($headings.Count)"
     }
     for ($index = 0; $index -lt $headings.Count; $index++) {
         $heading = $headings[$index].Text

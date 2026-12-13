@@ -318,3 +318,7 @@
 	#Permission level for chunk-vault list/open/grant
 	#Range: 0 ~ 4
 	permissionChunkVault = 2
+	#批量转移允许从已加载的容器远程提取物品，仅授予可信管理员。区块暂存箱另需访问权限。
+	#Allows remote item transfers from loaded containers. Trusted operators only. Vault access is checked separately.
+	#Range: 0 ~ 4
+	permissionTransfer = 4

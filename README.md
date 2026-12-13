@@ -22,6 +22,7 @@
     - [特性](#特性)
     - [配置说明](#配置说明)
         - [绑定回收容器](#绑定回收容器)
+        - [手动批量转移](#手动批量转移)
     - [指令说明](#指令说明)
     - [实体过滤器](#实体过滤器)
     - [构建](#构建)
@@ -83,11 +84,11 @@
     - `0`：不限制
     - `1`～`3650`：保留最近 N 天的统计文件，超出时删除最旧文件
 
-2.1.2 起，启用持久化时会分批追加统计，兼容已有的每日 JSON 文件。设为 `-1` 会停止采集，不删除已有文件。
+2.2.0 起，启用持久化时会分批追加统计，兼容已有的每日 JSON 文件。设为 `-1` 会停止采集，不删除已有文件。
 
 ### 绑定回收容器
 
-从 2.1.2 起，可以把回收物优先送进自己的箱子或存储网络。默认不绑定任何容器，原有垃圾箱设置继续生效。
+从 2.2.0 起，可以把回收物优先送进自己的箱子或存储网络。默认不绑定任何容器，原有垃圾箱设置继续生效。
 
 1. 有配置权限的玩家在五格内瞄准容器的**物品输入面**，执行 `/aotake config container bind`。维度、坐标和朝向会自动保存，重启后仍有效。
 2. 要把网络作为首选、箱子作为备用，先绑定网络接口，再绑定箱子。用 `/aotake config container list` 查看当前顺序和编号。
@@ -105,6 +106,24 @@ depositTargets = ["minecraft:overworld,4,-59,1,up", "minecraft:overworld,1,-59,1
 
 `depositTargets` 只投放，不提取。不要把同一方块同时填进 `dustbinBlockPositions`，后者会把它当成可清空的方块垃圾箱。绑定跟随坐标，更换该位置的方块前请先解绑。
 
+### 手动批量转移
+
+无需绑定容器。**`export` 从垃圾箱或暂存箱送往容器，`import` 从容器取入垃圾箱或暂存箱。** 在服务端 `aotake_sweep-common.toml` 的 `[permission]` 中，`permissionTransfer` 默认为 4。该权限允许远程提取物品，只授予可信管理员。转移区块暂存箱还需要对应的访问权限。用 `/aotake chunkvault list` 查看编号，将下例的 `<id>` 替换为实际编号。
+
+```text
+/aotake transfer dustbin 1+3 export 100 64 200
+/aotake transfer dustbin 1-3 import 100 64 200 minecraft:overworld south
+/aotake transfer vault <id> all export 100 64 200
+/aotake transfer dustbin all tool
+/aotake transfer vault <id> 1 tool
+```
+
+- **页码**：`1` 为单页，`1+3` 为第 1 和第 3 页，`1-3` 为连续三页，`all` 为全部可用页。全局垃圾箱只支持虚拟页；混合模式用界面上的页码，纯方块模式没有虚拟页。
+- **坐标**：目标区块须已加载。省略维度和方向时使用当前维度和顶面。要指定方向，请先写维度，再写 `up`、`down`、`north`、`south`、`east` 或 `west`。
+- **工具**：`tool` 会给玩家一根记录来源和页码的木棍。右键容器导出，潜行右键导入，使用点击的那一面。每次操作都会重新检查权限。
+- **容量与存档**：分批转移，放不下的部分留在原处。容器被移走或权限失效时任务停止，已转移的物品保留在目标中。AE2、RS 等网络只能取出所选面允许自动提取的物品；仅支持输入的面无法取回，请先配置接口备货或输出。
+- 调低 `dustbinPageLimit` 后，超出范围的虚拟页会隐藏，恢复页数即可重新访问。若关闭 `dustbinPersistent`，虚拟垃圾箱内容不会跨重启保存。
+
 ### 模组部分
 
 - 通用及服务器行为配置 [`config/aotake_sweep-common.toml`](/config/aotake_sweep-common.toml)
@@ -116,6 +135,7 @@ depositTargets = ["minecraft:overworld,4,-59,1,up", "minecraft:overworld,1,-59,1
 
 默认配置下，配合前缀 `/aotake` 使用。
 
+- **transfer**：在虚拟垃圾箱或区块暂存箱与世界容器之间[批量转移物品](#手动批量转移)。
 - **dustbin**：打开垃圾箱。
   **参数列表**：
     1. `[<页数>]`

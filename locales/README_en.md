@@ -22,6 +22,7 @@
     - [Features](#features)
     - [Configuration](#configuration)
         - [Container deposits](#container-deposits)
+        - [Manual bulk transfers](#manual-bulk-transfers)
     - [Commands](#commands)
     - [Entity Filter](#entity-filter)
     - [Building](#building)
@@ -93,11 +94,11 @@ in-game tooltips and generated comments for the meaning and valid range of each 
     - `0`: Unlimited
     - `1`–`3650`: Keep the most recent N days of statistics; older files are deleted when exceeded
 
-With persistence enabled, 2.1.2 appends statistics in batches to existing daily JSON files. Set `-1` to stop collection without deleting old files.
+With persistence enabled, 2.2.0 appends statistics in batches to existing daily JSON files. Set `-1` to stop collection without deleting old files.
 
 ### Container deposits
 
-Since 2.1.2, you can route recovered items to storage before they reach the dustbin. The list is empty by default, so existing setups keep working.
+Since 2.2.0, you can route recovered items to storage before they reach the dustbin. The list is empty by default, so existing setups keep working.
 
 1. With configuration permission, aim at the **item input face** of a block within five blocks and run `/aotake config container bind`. The dimension, position and face are saved across restarts.
 2. For a network with a backup chest, bind the network interface first, then the chest. Run `/aotake config container list` to see the order and current numbers.
@@ -115,6 +116,24 @@ depositTargets = ["minecraft:overworld,4,-59,1,up", "minecraft:overworld,1,-59,1
 
 `depositTargets` only inserts items. Keep these blocks out of `dustbinBlockPositions`, which treats them as dustbins that can be emptied. Bindings follow coordinates, so unbind a block before replacing it.
 
+### Manual bulk transfers
+
+No binding is required. **`export` moves items from a dustbin or vault into a container. `import` moves them in the opposite direction.** In the server's `aotake_sweep-common.toml`, `[permission]` → `permissionTransfer` defaults to 4. It allows remote extraction, so grant it only to trusted operators. Players also need access to the selected chunk vault. Run `/aotake chunkvault list` and replace `<id>` with a vault ID.
+
+```text
+/aotake transfer dustbin 1+3 export 100 64 200
+/aotake transfer dustbin 1-3 import 100 64 200 minecraft:overworld south
+/aotake transfer vault <id> all export 100 64 200
+/aotake transfer dustbin all tool
+/aotake transfer vault <id> 1 tool
+```
+
+- **Pages:** Use `1` for a single page, `1+3` for pages 1 and 3, `1-3` for a range or `all` for every available page. Only virtual dustbin pages are supported. Use the displayed page numbers in mixed mode. Block-only mode has no virtual pages.
+- **Coordinates:** The target chunk must be loaded. The defaults are the current dimension and the top face. To select a face, specify the dimension first, then `up`, `down`, `north`, `south`, `east` or `west`.
+- **Tool:** `tool` gives you a stick that remembers the bin or vault and page selection. Right-click to export or sneak and right-click to import through the clicked face. Each use checks permissions.
+- **Capacity and storage:** Transfers run in batches. Excess items stay at the source. Removing the container or losing permission stops the job; completed moves stand. AE2 and RS interfaces can only supply items exposed for automated extraction on that face. Configure stocking or output first if necessary.
+- Reducing `dustbinPageLimit` hides extra virtual pages. Restore the limit to access them again. With `dustbinPersistent` disabled, virtual contents do not survive a restart.
+
 ### Mod Files
 
 - Common and server-behavior Config: [`config/aotake_sweep-common.toml`](/config/aotake_sweep-common.toml)
@@ -126,6 +145,7 @@ depositTargets = ["minecraft:overworld,4,-59,1,up", "minecraft:overworld,1,-59,1
 
 By default, use with the prefix `/aotake`.
 
+- **transfer**: [Move items in bulk](#manual-bulk-transfers) between a virtual dustbin or chunk vault and a world container.
 - **dustbin**: Open the dustbin.
     - **Arguments**:
         1. `[<Page>]`
