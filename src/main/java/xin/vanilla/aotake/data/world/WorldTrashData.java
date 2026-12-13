@@ -31,8 +31,6 @@ import xin.vanilla.banira.common.util.DateUtils;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * 世界垃圾数据
@@ -48,14 +46,8 @@ public class WorldTrashData extends SavedData {
      * 掉落物列表
      */
     private ConcurrentShuffleList<KeyValue<WorldCoordinate, ItemStack>> dropList = new ConcurrentShuffleList<>();
-    /**
-     * 掉落物统计
-     */
-    private Queue<DropStatistics> dropCount = new ConcurrentLinkedQueue<>();
-    /**
-     * {@link #dropCount} 当前对应的日历日期（与 {@link DateUtils#toString(Date)} 一致），用于跨日时先落盘上一日再切换到当日
-     */
-    private String dropStatsDate;
+    private final DropStatisticsStorage statistics = new DropStatisticsStorage();
+    private ListTag legacyStatistics;
 
     public WorldTrashData() {
     }
@@ -81,22 +73,14 @@ public class WorldTrashData extends SavedData {
         }
         data.setDrops(drops);
 
-        String todayStr = DateUtils.toString(new Date());
-        MinecraftServer server = AotakeServerRuntime.isRunning() ? AotakeServerRuntime.currentServer() : null;
-        Queue<DropStatistics> dropCounts = DropStatisticsStorage.loadByDate(server, todayStr);
-        // 若 NBT 中有 dropCount 且当日 JSON 为空，则迁移至 JSON
-        if (dropCounts.isEmpty() && nbt.contains("dropCount")) {
+        if (nbt.contains("dropCount")) {
             ListTag dropCountNBT = nbt.getList("dropCount", 10);
-            for (int i = 0; i < dropCountNBT.size(); i++) {
-                dropCounts.add(DropStatistics.deserializeNBT(dropCountNBT.getCompound(i)));
+            MinecraftServer server = AotakeServerRuntime.isRunning() ? AotakeServerRuntime.currentServer() : null;
+            if (!DropStatisticsStorage.migrate(server, DateUtils.toString(new Date()), dropCountNBT.size(),
+                    i -> DropStatistics.deserializeNBT(dropCountNBT.getCompound(i)))) {
+                data.legacyStatistics = dropCountNBT;
             }
-            if (server != null && !dropCounts.isEmpty()) {
-                DropStatisticsStorage.saveByDate(server, todayStr, dropCounts);
-            }
-            nbt.remove("dropCount");
         }
-        data.setDropCount(dropCounts);
-        data.dropStatsDate = todayStr;
 
         data.inventoryList = new ArrayList<>();
         ListTag inventoryListNBT = nbt.getList("inventoryList", 9);
@@ -127,12 +111,8 @@ public class WorldTrashData extends SavedData {
         }
         nbt.put("dropList", dropsNBT);
 
-        String todayStr = DateUtils.toString(new Date());
-        if (AotakeServerRuntime.isRunning()) {
-            MinecraftServer server = AotakeServerRuntime.currentServer();
-            rolloverDropStatisticsIfNeeded(server, todayStr);
-            DropStatisticsStorage.saveByDate(server, todayStr, this.dropCount);
-        }
+        if (legacyStatistics != null) nbt.put("dropCount", legacyStatistics);
+        statistics.flush(AotakeServerRuntime.isRunning() ? AotakeServerRuntime.currentServer() : null);
 
         ListTag inventoryNBT = new ListTag();
         for (SimpleContainer inventory : this.getInventoryList()) {
@@ -148,39 +128,8 @@ public class WorldTrashData extends SavedData {
         super.setDirty();
     }
 
-    private void setDropCount(Queue<DropStatistics> drops) {
-        this.dropCount = drops;
-        super.setDirty();
-    }
-
-    /**
-     * 长时间运行时若已跨自然日，将仍属于 {@link #dropStatsDate} 的条目写入对应日期文件，
-     * 再与当日 JSON 合并，避免把前一日累计继续写入新日期文件。
-     */
-    private void rolloverDropStatisticsIfNeeded(MinecraftServer server, String todayStr) {
-        if (this.dropStatsDate == null) {
-            this.dropStatsDate = todayStr;
-            return;
-        }
-        if (this.dropStatsDate.equals(todayStr)) {
-            return;
-        }
-        List<DropStatistics> snapshot = new ArrayList<>(this.dropCount);
-        Queue<DropStatistics> oldDayEntries = new ConcurrentLinkedQueue<>();
-        Queue<DropStatistics> todayEntries = new ConcurrentLinkedQueue<>();
-        for (DropStatistics stat : snapshot) {
-            String entryDate = DateUtils.toString(new Date(stat.getTime()));
-            if (this.dropStatsDate.equals(entryDate)) {
-                oldDayEntries.add(stat);
-            } else {
-                todayEntries.add(stat);
-            }
-        }
-        DropStatisticsStorage.saveByDate(server, this.dropStatsDate, oldDayEntries);
-        Queue<DropStatistics> mergedToday = DropStatisticsStorage.loadByDate(server, todayStr);
-        mergedToday.addAll(todayEntries);
-        this.dropCount = mergedToday;
-        this.dropStatsDate = todayStr;
+    public void recordDrop(MinecraftServer server, DropStatistics stat) {
+        statistics.record(server, stat);
         super.setDirty();
     }
 

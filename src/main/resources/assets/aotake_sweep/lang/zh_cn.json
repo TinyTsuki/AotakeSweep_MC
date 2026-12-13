@@ -1,4 +1,13 @@
 {
+  "format.aotake_sweep.deposit_bound": "已绑定投放口：%s",
+  "format.aotake_sweep.deposit_removed": "已解除投放口：%s",
+  "format.aotake_sweep.deposit_aim": "请对准五格内的容器或接口。",
+  "format.aotake_sweep.deposit_unavailable": "该面没有可用的物品接口。请检查区块、接口方向或网络连接。",
+  "format.aotake_sweep.deposit_duplicate": "该方块已绑定，请先解除原绑定。",
+  "format.aotake_sweep.deposit_empty": "没有绑定投放口。",
+  "format.aotake_sweep.deposit_entry": "%s. %s",
+  "format.aotake_sweep.deposit_index": "找不到该编号，请先查看绑定列表。",
+  "format.aotake_sweep.deposit_failed": "绑定保存失败，请检查配置后重试。",
   "word.aotake_sweep.rules_reload_success": "本地清理规则已重新加载",
   "word.aotake_sweep.rules_reload_failure": "本地清理规则加载失败，请检查服务端日志",
   "word.aotake_sweep.sweep_policy_description": "清理流程策略 ID\n使用 builtin:default 或已在本机准备成功的策略 ID\n修改本地源码后执行 config rules reload",
