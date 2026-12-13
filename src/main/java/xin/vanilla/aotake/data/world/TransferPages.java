@@ -46,13 +46,20 @@ final class TransferPages {
         return indices.stream().toArray();
     }
 
+    boolean stillAvailable() {
+        if (trash == null) return true;
+        var settings = CommonConfig.get().base().dustbin();
+        return settings.dustbinBlockMode() != EnumDustbinMode.BLOCK
+                && selected[selected.length - 1] < settings.dustbinPageLimit();
+    }
+
     // Grow the same live pages used by the menu, without discarding out-of-range saved pages.
     boolean prepare(boolean importing) {
         if (trash == null || prepared == selected.length) return true;
         int page = selected[prepared];
         if (pages.size() <= page) {
             if (!importing && trash.getDropList().size() == 0) return true;
-            pages.add(new SimpleContainer(SIZE));
+            trash.appendPage();
             return false;
         }
         if (importing || !trash.fillOneForTransfer(pages.get(page))) prepared++;
