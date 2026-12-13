@@ -37,6 +37,12 @@
 		#side 可选 DOWN/UP/NORTH/SOUTH/WEST/EAST
 		#Block dustbin positions: dimension, x, y, z, optional side face.
 		dustbinBlockPositions = []
+		#优先投放到已加载的容器，只存不取。瞄准输入面执行 /aotake config container bind。
+		#依次尝试，剩余物品按原垃圾箱设置处理。请勿与 dustbinBlockPositions 重复。
+		#Aim at the input face and run /aotake config container bind. Insert only, in order.
+		#Keep these targets separate from dustbinBlockPositions. Leftovers follow the dustbin settings.
+		#Example: ["minecraft:overworld,4,-59,1,up", "minecraft:overworld,1,-59,1,south"]
+		depositTargets = []
 		#垃圾箱模式：VIRTUAL / BLOCK /
 		#VIRTUAL_BLOCK / BLOCK_VIRTUAL
 		#Dustbin mode: VIRTUAL, BLOCK, VIRTUAL_BLOCK, BLOCK_VIRTUAL.

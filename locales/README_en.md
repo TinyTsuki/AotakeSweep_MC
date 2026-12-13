@@ -21,6 +21,7 @@
     - [Introduction](#introduction)
     - [Features](#features)
     - [Configuration](#configuration)
+        - [Container deposits](#container-deposits)
     - [Commands](#commands)
     - [Entity Filter](#entity-filter)
     - [Building](#building)
@@ -92,6 +93,28 @@ in-game tooltips and generated comments for the meaning and valid range of each 
     - `0`: Unlimited
     - `1`–`3650`: Keep the most recent N days of statistics; older files are deleted when exceeded
 
+With persistence enabled, 2.1.2 appends statistics in batches to existing daily JSON files. Set `-1` to stop collection without deleting old files.
+
+### Container deposits
+
+Since 2.1.2, you can route recovered items to storage before they reach the dustbin. The list is empty by default, so existing setups keep working.
+
+1. With configuration permission, aim at the **item input face** of a block within five blocks and run `/aotake config container bind`. The dimension, position and face are saved across restarts.
+2. For a network with a backup chest, bind the network interface first, then the chest. Run `/aotake config container list` to see the order and current numbers.
+3. Run `/aotake config container unbind 1` to remove the first entry. Numbers start at 1 and shift after removal. To change sides, unbind the block and bind the new face.
+
+**Routing:** Each target receives only the remainder. Full, unavailable or unloaded targets are skipped. Leftovers follow your existing dustbin and overflow settings. Redlisted items selected for removal and items routed to a chunk vault bypass deposits.
+
+**Compatibility:** Tested on Forge 1.19.2 with vanilla chests, AE2 ME Interfaces, RS Interfaces and Sophisticated Storage iron barrels. Other containers need to accept items on the selected side through the loader's standard item API. Fabric 1.16.5 uses vanilla hopper rules. Bind an input port on a powered network with free space. Wait for its input buffer to drain before breaking it, or items may drop.
+
+**Optional configuration:** Edit `depositTargets` in the existing `[base.dustbin]` section of the server's `config/aotake_sweep-common.toml`. This example tries the top of the first block, then the south face of the second.
+
+```toml
+depositTargets = ["minecraft:overworld,4,-59,1,up", "minecraft:overworld,1,-59,1,south"]
+```
+
+`depositTargets` only inserts items. Keep these blocks out of `dustbinBlockPositions`, which treats them as dustbins that can be emptied. Bindings follow coordinates, so unbind a block before replacing it.
+
 ### Mod Files
 
 - Common and server-behavior Config: [`config/aotake_sweep-common.toml`](/config/aotake_sweep-common.toml)
@@ -144,6 +167,7 @@ By default, use with the prefix `/aotake`.
         3. `player <Config Key> <Config Value>`: Modify player configuration.
         4. `server <Config Key> <Config Value>`: Modify server configuration.
         5. `common <Config Key> <Config Value>`: Modify common configuration.
+        6. `container bind` / `container list` / `container unbind <index>`: [Container deposits](#container-deposits)
 
 ---
 
