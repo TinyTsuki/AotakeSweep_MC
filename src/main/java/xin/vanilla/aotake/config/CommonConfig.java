@@ -124,6 +124,10 @@ public class CommonConfig implements ConfigData {
                 en_us = "Block dustbin positions: dimension, x, y, z, optional side face.")
         private List<String> dustbinBlockPositions = new ArrayList<>();
 
+        @ConfigEntry.Gui.Tooltip(zh_cn = "优先投放的容器（只存不取），对准接口执行 /aotake config container bind。格式：维度,x,y,z,面",
+                en_us = "Deposit only, before the dustbin. Aim at a port and use /aotake config container bind. Format: dimension,x,y,z,face")
+        private List<String> depositTargets = new ArrayList<>();
+
         @ConfigEntry.Gui.Tooltip(zh_cn = "垃圾箱模式：VIRTUAL / BLOCK /\nVIRTUAL_BLOCK / BLOCK_VIRTUAL", en_us = "Dustbin mode: VIRTUAL, BLOCK, VIRTUAL_BLOCK, BLOCK_VIRTUAL.")
         private EnumDustbinMode dustbinBlockMode = EnumDustbinMode.VIRTUAL;
     }
@@ -487,6 +491,7 @@ public class CommonConfig implements ConfigData {
                 .dustbinPersistent(true)
                 .dropStatsFileLimit(15)
                 .dustbinBlockPositions(new ArrayList<>())
+                .depositTargets(new ArrayList<>())
                 .dustbinBlockMode(EnumDustbinMode.VIRTUAL);
         c.base().sweep()
                 .sweepPolicyId("builtin:default")
