@@ -1,5 +1,6 @@
 package xin.vanilla.aotake.data.world;
 
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NonNull;
 import net.minecraft.SharedConstants;
@@ -43,9 +44,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 世界垃圾数据
@@ -56,7 +59,21 @@ public class WorldTrashData extends SavedData {
     private static final String DATA_NAME = "world_trash_data";
     private static final java.util.Map<SavedDataStorage, SavedDataType<WorldTrashData>> TYPES = new java.util.WeakHashMap<>();
 
-    private List<SimpleContainer> inventoryList = new ArrayList<>();
+    @Getter(AccessLevel.NONE)
+    private final List<SimpleContainer> savedPages = new ArrayList<>();
+
+    // Sweep jobs retain this view across config reloads. Only persistence sees hidden pages.
+    private final List<SimpleContainer> inventoryList = new AbstractList<>() {
+        @Override
+        public SimpleContainer get(int index) {
+            return savedPages.get(Objects.checkIndex(index, size()));
+        }
+
+        @Override
+        public int size() {
+            return Math.min(savedPages.size(), CommonConfig.get().base().dustbin().dustbinPageLimit());
+        }
+    };
 
     /**
      * 掉落物列表
@@ -98,12 +115,10 @@ public class WorldTrashData extends SavedData {
             }
         }
 
-        data.inventoryList = new ArrayList<>();
         ListTag inventoryListNBT = nbt.getListOrEmpty("inventoryList");
         for (Tag inbt : inventoryListNBT) {
-            SimpleContainer inventory = new SimpleContainer(6 * 9);
+            SimpleContainer inventory = data.appendPage();
             NativeStorageData.inventory(inventory, (ListTag) inbt, provider);
-            data.inventoryList.add(inventory);
         }
         return data;
     }
@@ -130,7 +145,7 @@ public class WorldTrashData extends SavedData {
         statistics.flush(BaniraServer.currentAs(MinecraftServer.class));
 
         ListTag inventoryNBT = new ListTag();
-        for (SimpleContainer inventory : this.getInventoryList()) {
+        for (SimpleContainer inventory : savedPages) {
             inventoryNBT.add(NativeStorageData.inventory(inventory, provider));
         }
         nbt.put("inventoryList", inventoryNBT);
@@ -206,27 +221,30 @@ public class WorldTrashData extends SavedData {
                 DataFixTypes.SAVED_DATA_MAP_DATA);
     }
 
+    SimpleContainer appendPage() {
+        int index = savedPages.size();
+        SimpleContainer inventory = new SimpleContainer(TransferPages.SIZE) {
+            @Override
+            public boolean stillValid(Player player) {
+                return index < inventoryList.size() && super.stillValid(player);
+            }
+        };
+        savedPages.add(inventory);
+        return inventory;
+    }
+
     public static MenuProvider getTrashContainer(ServerPlayer player, int page) {
         int limit = CommonConfig.get().base().dustbin().dustbinPageLimit();
-        List<SimpleContainer> inventories = get().getInventoryList();
-        int size = inventories.size();
-        if (inventories.isEmpty() || size < limit) {
-            for (int i = 0; i < limit - size; i++) {
-                inventories.add(new SimpleContainer(6 * 9));
-            }
-        } else if (size > limit) {
-            for (int i = size - limit; i > 0; i--) {
-                inventories.remove(inventories.size() - 1);
-            }
-        }
-
         if (page < 1 || page > limit) {
             return null;
         }
 
+        WorldTrashData trash = get();
+        while (trash.savedPages.size() < limit) trash.appendPage();
+
         // 将当前页垃圾箱填充满
-        SimpleContainer inventory = inventories.get(page - 1);
-        ConcurrentShuffleList<KeyValue<WorldCoordinate, ItemStack>> drops = get().getDropList();
+        SimpleContainer inventory = trash.getInventoryList().get(page - 1);
+        ConcurrentShuffleList<KeyValue<WorldCoordinate, ItemStack>> drops = trash.getDropList();
 
         fillInventory(inventory, drops);
 

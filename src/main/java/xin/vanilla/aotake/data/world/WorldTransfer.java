@@ -33,6 +33,7 @@ public final class WorldTransfer {
     private final String id;
     private final int slots;
     private final boolean importing;
+    private final TransferPages pages;
     private final TransferBatch batch;
     private final VaultTransfer vault;
     private int ticks;
@@ -47,6 +48,7 @@ public final class WorldTransfer {
         this.side = side;
         this.id = id;
         this.importing = importing;
+        this.pages = pages;
         this.slots = slots;
         this.vault = vault;
         BlockPos pos = block.getBlockPos();
@@ -144,7 +146,7 @@ public final class WorldTransfer {
         boolean playerLost = source.getEntity() instanceof ServerPlayer player
                 && (player.isRemoved() || player.isSpectator() || source.getServer().getPlayerList().getPlayer(player.getUUID()) != player
                 || !AotakeUtils.hasCommandPermission(player, EnumCommandType.TRANSFER) || !level.mayInteract(player, pos));
-        if (++ticks > 1200 || playerLost || !allowed(source, id) || block.isRemoved()
+        if (++ticks > 1200 || playerLost || !allowed(source, id) || !pages.stillAvailable() || block.isRemoved()
                 || source.getServer().getLevel(level.dimension()) != level || !level.isLoaded(pos)
                 || level.getBlockEntity(pos) != block) {
             stopped = true;
