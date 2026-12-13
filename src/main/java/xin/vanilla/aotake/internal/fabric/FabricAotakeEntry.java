@@ -3,6 +3,9 @@ package xin.vanilla.aotake.internal.fabric;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import xin.vanilla.aotake.command.impl.TransferCommand;
+import xin.vanilla.aotake.data.world.WorldTransfer;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
@@ -22,7 +25,10 @@ public final class FabricAotakeEntry implements ModInitializer {
         AotakeSweep.bootstrapCommon();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> AotakeCommand.register(dispatcher));
         UseItemCallback.EVENT.register(EventHandlerProxy::onPlayerUseItem);
-        UseBlockCallback.EVENT.register(EventHandlerProxy::onRightBlock);
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> TransferCommand.marked(player.getItemInHand(hand))
+                ? TransferCommand.use(player, hand, hit) : EventHandlerProxy.onRightBlock(player, level, hand, hit));
+        ServerTickEvents.END_SERVER_TICK.register(server -> WorldTransfer.tick(server, false));
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> WorldTransfer.tick(server, true));
         UseEntityCallback.EVENT.register(EventHandlerProxy::onRightEntity);
         ServerTickEvents.START_LEVEL_TICK.register(EventHandlerProxy::onWorldTick);
         BaniraEventBus.PlayerEvents.onLoggedOut(event -> {

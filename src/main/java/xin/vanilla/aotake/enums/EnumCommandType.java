@@ -44,6 +44,7 @@ public enum EnumCommandType implements BaniraVirtualPermission, IEnumDescribable
     CHUNK_VAULT_CONCISE(true),
     CATCH_PLAYER(true),
     CONFIG(ConfigCommand::config, true, true),
+    TRANSFER(TransferCommand::register),
     ;
 
     /**
