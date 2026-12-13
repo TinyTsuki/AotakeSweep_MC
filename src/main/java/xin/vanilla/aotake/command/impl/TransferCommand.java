@@ -103,11 +103,9 @@ public final class TransferCommand {
         return item.is(Items.STICK) && marker(item) != null;
     }
 
-    public static void use(PlayerInteractEvent.RightClickBlock event) {
-        if (!marked(player.getItemInHand(hand))) return;
-        event.setCanceled(true);
-        event.setCancellationResult(InteractionResult.SUCCESS);
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+    public static InteractionResult use(Player actor, InteractionHand hand, BlockHitResult hit) {
+        if (!(actor instanceof ServerPlayer)) return InteractionResult.SUCCESS;
+        ServerPlayer player = (ServerPlayer) actor;
         CompoundTag mark = marker(player.getItemInHand(hand));
         CommandSourceStack source = player.createCommandSourceStack();
         if (mark == null || !(mark.get("Vault") instanceof net.minecraft.nbt.StringTag) || !(mark.get("Pages") instanceof net.minecraft.nbt.StringTag)
