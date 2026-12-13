@@ -210,6 +210,20 @@ public class WorldTrashData extends SavedData {
         };
     }
 
+    // As with opening a page, make cached drops available, but only one stack per work unit.
+    boolean fillOneForTransfer(SimpleContainer inventory) {
+        KeyValue<WorldCoordinate, ItemStack> entry = dropList.pollLast();
+        if (entry == null) return false;
+        ItemStack stack = entry.value();
+        try {
+            tryFillInventory(inventory, stack);
+            return stack.isEmpty();
+        } finally {
+            if (!stack.isEmpty()) dropList.add(entry);
+            setDirty();
+        }
+    }
+
     private static void fillInventory(SimpleContainer inventory, ConcurrentShuffleList<KeyValue<WorldCoordinate, ItemStack>> drops) {
         List<KeyValue<WorldCoordinate, ItemStack>> leftovers = new ArrayList<>();
 
