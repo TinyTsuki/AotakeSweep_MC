@@ -279,7 +279,7 @@ public class EntitySweeper {
         progress.processed(1, recycle ? 1 : 0, 1, true);
 
         // 记录清理历史
-        WorldTrashData.get().getDropCount().add(new DropStatistics(coordinate
+        if (context.recordStats) WorldTrashData.get().recordDrop(context.server, new DropStatistics(coordinate
                 , typeKey
                 , System.currentTimeMillis()
                 , result.getItemCount()
@@ -303,6 +303,14 @@ public class EntitySweeper {
 
     private void handleItemRecycling(WorldCoordinate coordinate, ItemStack item, SweepResult result,
                                      SweepContext context) {
+        int deposited = item.getCount();
+        for (WorldCoordinate target : context.deposits) {
+            item = DepositTarget.insert(context.server, target, item);
+            if (item.isEmpty()) {
+                result.setRecycledItemCount(deposited);
+                return;
+            }
+        }
         if (context.selfCleanModes.contains(EnumSelfCleanMode.SWEEP_DELETE)) {
             switch (context.dustbinMode) {
                 case VIRTUAL: {
@@ -321,7 +329,7 @@ public class EntitySweeper {
         }
 
         ItemStack remaining = item;
-        int recycledCount = item.getCount();
+        int recycledCount = deposited;
 
         switch (context.dustbinMode) {
             case VIRTUAL: {
@@ -457,6 +465,9 @@ public class EntitySweeper {
         private final Set<EnumSelfCleanMode> selfCleanModes;
         private final EnumOverflowMode overflowMode;
         private final int cacheLimit;
+        private final boolean recordStats;
+        private final MinecraftServer server;
+        private final List<WorldCoordinate> deposits;
         private final List<WorldCoordinate> blockPositions;
 
         private SweepContext(CommonConfig.BaseCategory base) {
@@ -469,6 +480,9 @@ public class EntitySweeper {
             this.selfCleanModes = new HashSet<>(dustbin.selfCleanMode());
             this.overflowMode = dustbin.dustbinOverflowMode();
             this.cacheLimit = dustbin.cacheLimit();
+            this.server = xin.vanilla.aotake.internal.common.AotakeServerRuntime.requireServer();
+            this.recordStats = dustbin.dustbinPersistent() && dustbin.dropStatsFileLimit() >= 0;
+            this.deposits = DepositTarget.parse(dustbin.depositTargets());
             this.blockPositions = new ArrayList<>();
             for (String raw : dustbin.dustbinBlockPositions()) {
                 try {
