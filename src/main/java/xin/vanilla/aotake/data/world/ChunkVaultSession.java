@@ -41,6 +41,10 @@ public final class ChunkVaultSession {
         return OPEN.containsKey(PlayerUtils.getPlayerUUIDString(player));
     }
 
+    static boolean inUse(String vaultId) {
+        return OPEN.values().stream().anyMatch(holder -> holder.vaultId.equalsIgnoreCase(vaultId));
+    }
+
     public static void open(ServerPlayerEntity player, String vaultId, int page1Based) {
         MinecraftServer server = player.getServer();
         if (server == null || !ChunkVaultGrants.canOpen(player, vaultId)) return;
@@ -172,7 +176,7 @@ public final class ChunkVaultSession {
         PacketUtils.sendPacketToPlayer(new ChunkVaultPageSyncToClient(page, total), player);
     }
 
-    private static List<ItemStack> flattenInventories(List<Inventory> pages) {
+    static List<ItemStack> flattenInventories(List<Inventory> pages) {
         List<ItemStack> out = new ArrayList<>();
         for (Inventory inv : pages) {
             for (int i = 0; i < inv.getContainerSize(); i++) {
@@ -185,7 +189,7 @@ public final class ChunkVaultSession {
         return out;
     }
 
-    private static List<Inventory> distributeIntoPages(List<ItemStack> all) {
+    static List<Inventory> distributeIntoPages(List<ItemStack> all) {
         if (all == null || all.isEmpty()) {
             Inventory one = new Inventory(54);
             return new ArrayList<>(Collections.singletonList(one));
@@ -210,7 +214,7 @@ public final class ChunkVaultSession {
     private static ItemStack tryFillInventory(Inventory inventory, ItemStack stack) {
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack slot = inventory.getItem(i);
-            if (ItemStack.isSame(slot, stack) && slot.getCount() < slot.getMaxStackSize()) {
+            if (ItemStack.isSame(slot, stack) && ItemStack.tagMatches(slot, stack) && slot.getCount() < slot.getMaxStackSize()) {
                 int transferable = Math.min(stack.getCount(), slot.getMaxStackSize() - slot.getCount());
                 slot.grow(transferable);
                 stack.shrink(transferable);

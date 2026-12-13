@@ -132,6 +132,8 @@ public class AotakeUtils {
                 return prefix + " " + CommonConfig.get().command().commandDelaySweep();
             case DELAY_SWEEP_CONCISE:
                 return isConciseEnabled(type) ? CommonConfig.get().command().commandDelaySweep() : "";
+            case TRANSFER:
+                return prefix + " transfer";
             case CHUNK_VAULT:
                 return prefix + " " + CommonConfig.get().command().commandChunkVault();
             case CHUNK_VAULT_CONCISE:
@@ -146,6 +148,8 @@ public class AotakeUtils {
      */
     public static int getCommandPermissionLevel(EnumCommandType type) {
         switch (type) {
+            case TRANSFER:
+                return CommonConfig.get().permission().permissionTransfer();
             case CONFIG:
             case VIRTUAL_OP:
             case VIRTUAL_OP_CONCISE:

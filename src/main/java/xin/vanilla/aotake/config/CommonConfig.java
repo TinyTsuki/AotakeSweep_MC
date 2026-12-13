@@ -403,6 +403,11 @@ public class CommonConfig implements ConfigData {
                 en_us = "Permission level for chunk-vault list/open/grant")
         @ConfigEntry.BoundedDiscrete(min = 0, max = 4)
         private int permissionChunkVault = 2;
+
+        @ConfigEntry.Gui.Tooltip(zh_cn = "双向批量转移物品，可远程取走世界容器内的物品，仅授予可信管理员。",
+                en_us = "Bulk transfer allows remote extraction from world containers. Trusted operators only.")
+        @ConfigEntry.BoundedDiscrete(min = 0, max = 4)
+        private int permissionTransfer = 4;
     }
 
     private static List<String> defaultEntityList() {
@@ -565,7 +570,8 @@ public class CommonConfig implements ConfigData {
                 .permissionClearDrop(1)
                 .permissionDelaySweep(1)
                 .permissionCatchPlayer(3)
-                .permissionChunkVault(2);
+                .permissionChunkVault(2)
+                .permissionTransfer(4);
     }
 
 }

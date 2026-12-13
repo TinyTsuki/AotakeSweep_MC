@@ -1,6 +1,10 @@
 package xin.vanilla.aotake.internal.forge.event;
 
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.event.server.FMLServerStoppingEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import xin.vanilla.aotake.command.impl.TransferCommand;
+import xin.vanilla.aotake.data.world.WorldTransfer;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -34,12 +38,19 @@ public final class ForgeAotakeGameEventAdapter {
                 AotakeCommand.register(event.getDispatcher()));
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) ->
                 EventHandlerProxy.onServerTick(event));
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {
+            if (event.phase == TickEvent.Phase.END)
+                WorldTransfer.tick(BaniraServer.currentAs(net.minecraft.server.MinecraftServer.class), false);
+        });
+        MinecraftForge.EVENT_BUS.addListener((FMLServerStoppingEvent event) -> WorldTransfer.tick(event.getServer(), true));
         MinecraftForge.EVENT_BUS.addListener((TickEvent.WorldTickEvent event) ->
                 EventHandlerProxy.onWorldTick(event));
         MinecraftForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickItem event) ->
                 EventHandlerProxy.onPlayerUseItem(event));
-        MinecraftForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock event) ->
-                EventHandlerProxy.onRightBlock(event));
+        MinecraftForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock event) -> {
+            if (!TransferCommand.marked(event.getItemStack())) EventHandlerProxy.onRightBlock(event);
+        });
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, TransferCommand::use);
         MinecraftForge.EVENT_BUS.addListener((PlayerInteractEvent.EntityInteractSpecific event) ->
                 EventHandlerProxy.onRightEntity(event));
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) ->

@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 
 public final class ChunkVaultCommand {
 
-    private static final SuggestionProvider<CommandSource> VAULT_ID_SUGGEST = (context, builder) -> {
+    static final SuggestionProvider<CommandSource> VAULT_ID_SUGGEST = (context, builder) -> {
         if (!BaniraServer.isRunning()) {
             return builder.buildFuture();
         }
