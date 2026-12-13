@@ -39,6 +39,15 @@ public class ConcurrentShuffleList<T> implements Iterable<T> {
         }
     }
 
+    public T pollLast() {
+        lock.lock();
+        try {
+            return list.isEmpty() ? null : list.remove(list.size() - 1);
+        } finally {
+            lock.unlock();
+        }
+    }
+
     public T removeRandom() {
         lock.lock();
         try {

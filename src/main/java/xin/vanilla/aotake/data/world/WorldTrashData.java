@@ -206,6 +206,20 @@ public class WorldTrashData extends SavedData {
         };
     }
 
+    // As with opening a page, make cached drops available, but only one stack per work unit.
+    boolean fillOneForTransfer(SimpleContainer inventory) {
+        KeyValue<WorldCoordinate, ItemStack> entry = dropList.pollLast();
+        if (entry == null) return false;
+        ItemStack stack = entry.value();
+        try {
+            tryFillInventory(inventory, stack);
+            return stack.isEmpty();
+        } finally {
+            if (!stack.isEmpty()) dropList.add(entry);
+            setDirty();
+        }
+    }
+
     private static void fillInventory(SimpleContainer inventory, ConcurrentShuffleList<KeyValue<WorldCoordinate, ItemStack>> drops) {
         List<KeyValue<WorldCoordinate, ItemStack>> leftovers = new ArrayList<>();
 
@@ -230,7 +244,7 @@ public class WorldTrashData extends SavedData {
         // 合并到已有的相同物品槽
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack slot = inventory.getItem(i);
-            if (ItemStack.isSame(slot, stack) && slot.getCount() < slot.getMaxStackSize()) {
+            if (ItemStack.isSame(slot, stack) && ItemStack.tagMatches(slot, stack) && slot.getCount() < slot.getMaxStackSize()) {
                 int transferable = Math.min(stack.getCount(), slot.getMaxStackSize() - slot.getCount());
                 slot.grow(transferable);
                 stack.shrink(transferable);
