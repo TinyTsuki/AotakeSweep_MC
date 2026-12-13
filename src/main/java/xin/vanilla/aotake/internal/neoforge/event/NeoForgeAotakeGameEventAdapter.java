@@ -1,6 +1,10 @@
 package xin.vanilla.aotake.internal.neoforge.event;
 
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import xin.vanilla.aotake.command.impl.TransferCommand;
+import xin.vanilla.aotake.data.world.WorldTransfer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -38,12 +42,16 @@ public final class NeoForgeAotakeGameEventAdapter {
                 AotakeCommand.register(event.getDispatcher()));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) ->
                 EventHandlerProxy.onServerTick(event));
+        NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> WorldTransfer.tick(event.getServer(), false));
+        NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> WorldTransfer.tick(event.getServer(), true));
         NeoForge.EVENT_BUS.addListener((LevelTickEvent.Pre event) ->
                 EventHandlerProxy.onWorldTick(event));
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickItem event) ->
                 EventHandlerProxy.onPlayerUseItem(event));
-        NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock event) ->
-                EventHandlerProxy.onRightBlock(event));
+        NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickBlock event) -> {
+            if (!TransferCommand.marked(event.getItemStack())) EventHandlerProxy.onRightBlock(event);
+        });
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, TransferCommand::use);
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.EntityInteractSpecific event) ->
                 EventHandlerProxy.onRightEntity(event));
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) ->

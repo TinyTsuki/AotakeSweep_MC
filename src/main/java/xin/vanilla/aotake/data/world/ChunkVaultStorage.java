@@ -146,6 +146,7 @@ public final class ChunkVaultStorage {
         while (entries.hasNext()) {
             Map.Entry<Path, List<Tag>> entry = entries.next();
             try {
+                if (Files.exists(VaultTransfer.reservation(entry.getKey()))) continue;
                 appendItemsToFile(entry.getKey(), entry.getValue());
                 entries.remove();
             } catch (IOException failure) {
@@ -174,6 +175,7 @@ public final class ChunkVaultStorage {
         String name = file.getFileName().toString();
         String vaultId = name.substring(0, name.length() - 4);
         synchronized (lockFor(vaultId)) {
+            if (Files.exists(VaultTransfer.reservation(file))) throw new IOException("Vault reserved: " + vaultId);
             Files.createDirectories(file.getParent());
             CompoundTag root = Files.exists(file)
                     ? NBTUtils.readCompressed(file.toFile())
@@ -236,6 +238,7 @@ public final class ChunkVaultStorage {
         Path file = dir.resolve(vaultId + ".nbt");
         synchronized (lockFor(vaultId)) {
             try {
+                if (Files.exists(VaultTransfer.reservation(file))) throw new IOException("Vault in transfer");
                 Files.createDirectories(dir);
                 CompoundTag root = Files.exists(file)
                         ? NBTUtils.readCompressed(file.toFile())
@@ -319,6 +322,7 @@ public final class ChunkVaultStorage {
                 String name = p.getFileName().toString();
                 if (!name.endsWith(".nbt")) continue;
                 String id = name.substring(0, name.length() - 4);
+                if (ChunkVaultSession.inUse(id) || Files.exists(VaultTransfer.reservation(p))) continue;
                 LocalDate fileDay = parseLeadingDate(id);
                 if (fileDay != null && fileDay.isBefore(cutoff)) {
                     Files.deleteIfExists(p);

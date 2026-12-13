@@ -42,6 +42,10 @@ public final class ChunkVaultSession {
         return OPEN.containsKey(PlayerUtils.getPlayerUUIDString(player));
     }
 
+    static boolean inUse(String vaultId) {
+        return OPEN.values().stream().anyMatch(holder -> holder.vaultId.equalsIgnoreCase(vaultId));
+    }
+
     public static void open(ServerPlayer player, String vaultId, int page1Based) {
         MinecraftServer server = player.level().getServer();
         if (server == null || !ChunkVaultGrants.canOpen(player, vaultId)) return;
@@ -173,7 +177,7 @@ public final class ChunkVaultSession {
         PacketUtils.sendPacketToPlayer(new ChunkVaultPageSyncToClient(page, total), player);
     }
 
-    private static List<ItemStack> flattenInventories(List<SimpleContainer> pages) {
+    static List<ItemStack> flattenInventories(List<SimpleContainer> pages) {
         List<ItemStack> out = new ArrayList<>();
         for (SimpleContainer inv : pages) {
             for (int i = 0; i < inv.getContainerSize(); i++) {
@@ -186,7 +190,7 @@ public final class ChunkVaultSession {
         return out;
     }
 
-    private static List<SimpleContainer> distributeIntoPages(List<ItemStack> all) {
+    static List<SimpleContainer> distributeIntoPages(List<ItemStack> all) {
         if (all == null || all.isEmpty()) {
             SimpleContainer one = new SimpleContainer(54);
             return new ArrayList<>(Collections.singletonList(one));
