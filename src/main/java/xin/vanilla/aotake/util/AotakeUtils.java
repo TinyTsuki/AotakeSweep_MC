@@ -114,6 +114,7 @@ public class AotakeUtils {
             case CLEAR_DROP_CONCISE -> isConciseEnabled(type) ? CommonConfig.get().command().commandClearDrop() : "";
             case DELAY_SWEEP -> prefix + " " + CommonConfig.get().command().commandDelaySweep();
             case DELAY_SWEEP_CONCISE -> isConciseEnabled(type) ? CommonConfig.get().command().commandDelaySweep() : "";
+            case TRANSFER -> prefix + " transfer";
             case CHUNK_VAULT -> prefix + " " + CommonConfig.get().command().commandChunkVault();
             case CHUNK_VAULT_CONCISE -> isConciseEnabled(type) ? CommonConfig.get().command().commandChunkVault() : "";
             default -> "";
@@ -125,6 +126,8 @@ public class AotakeUtils {
      */
     public static int getCommandPermissionLevel(EnumCommandType type) {
         switch (type) {
+            case TRANSFER:
+                return CommonConfig.get().permission().permissionTransfer();
             case CONFIG:
             case VIRTUAL_OP:
             case VIRTUAL_OP_CONCISE:
