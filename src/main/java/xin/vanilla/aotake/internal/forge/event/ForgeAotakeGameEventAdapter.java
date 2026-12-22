@@ -1,6 +1,7 @@
 package xin.vanilla.aotake.internal.forge.event;
 
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.event.server.FMLServerStoppedEvent;
 import net.minecraftforge.fml.event.server.FMLServerStoppingEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import xin.vanilla.aotake.command.impl.TransferCommand;
@@ -43,6 +44,7 @@ public final class ForgeAotakeGameEventAdapter {
                 WorldTransfer.tick(BaniraServer.currentAs(net.minecraft.server.MinecraftServer.class), false);
         });
         MinecraftForge.EVENT_BUS.addListener((FMLServerStoppingEvent event) -> WorldTransfer.tick(event.getServer(), true));
+        MinecraftForge.EVENT_BUS.addListener((FMLServerStoppedEvent event) -> EventHandlerProxy.onServerStopped());
         MinecraftForge.EVENT_BUS.addListener((TickEvent.WorldTickEvent event) ->
                 EventHandlerProxy.onWorldTick(event));
         MinecraftForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickItem event) ->
