@@ -19,8 +19,8 @@ import xin.vanilla.banira.common.util.NBTUtils;
 import javax.annotation.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -145,39 +145,34 @@ public final class ChunkVaultStorage {
         while (entries.hasNext()) {
             Map.Entry<Path, List<Tag>> entry = entries.next();
             try {
-                if (Files.exists(VaultTransfer.reservation(entry.getKey()))) continue;
+                if (!Files.notExists(VaultTransfer.reservation(entry.getKey()), LinkOption.NOFOLLOW_LINKS)) continue;
                 appendItemsToFile(entry.getKey(), entry.getValue());
                 entries.remove();
-            } catch (IOException failure) {
+            } catch (IOException | RuntimeException failure) {
                 LOGGER.error("Chunk vault write failed; retaining output at {}", entry.getKey(), failure);
             }
         }
     }
 
-    public static void appendItemsToFile(MinecraftServer server, String vaultId, List<ItemStack> stacks) {
-        Path dir = getVaultDirOrNull();
-        if (dir == null) {
-            LOGGER.warn("Skip chunk vault write (path not ready): {}", vaultId);
-            return;
+    public static synchronized boolean hasPending(Set<String> vaultIds) {
+        if (vaultIds.isEmpty()) return false;
+        Path directory = getVaultDir().toAbsolutePath().normalize();
+        for (String id : vaultIds) {
+            if (PENDING.containsKey(directory.resolve(id + ".nbt"))) return true;
         }
-        try {
-            List<Tag> saved = new ArrayList<>();
-            for (ItemStack stack : stacks) if (!stack.isEmpty()) saved.add(stack.save(server.registryAccess()));
-            appendItemsToFile(dir.resolve(vaultId + ".nbt"), saved);
-        } catch (IOException failure) {
-            LOGGER.error("Failed to append chunk vault {}", vaultId, failure);
-        }
+        return false;
     }
 
     private static void appendItemsToFile(Path file, List<Tag> stacks) throws IOException {
         String name = file.getFileName().toString();
         String vaultId = name.substring(0, name.length() - 4);
         synchronized (lockFor(vaultId)) {
-            if (Files.exists(VaultTransfer.reservation(file))) throw new IOException("Vault reserved: " + vaultId);
+            if (!Files.notExists(VaultTransfer.reservation(file), LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Vault reserved: " + vaultId);
+            }
             Files.createDirectories(file.getParent());
-            CompoundTag root = Files.exists(file)
-                    ? NBTUtils.readCompressed(file.toFile())
-                    : new CompoundTag();
+            CompoundTag root = Files.notExists(file, LinkOption.NOFOLLOW_LINKS)
+                    ? new CompoundTag() : readVault(file, vaultId);
             root.putString("VaultId", vaultId);
             root.putLong("UpdatedAt", System.currentTimeMillis());
             if (!root.contains("CreatedAt")) root.putLong("CreatedAt", System.currentTimeMillis());
@@ -185,80 +180,70 @@ public final class ChunkVaultStorage {
             ListTag list = root.getList("Items", 10);
             for (Tag saved : stacks) list.add(saved);
             root.put("Items", list);
-            Path temporary = Files.createTempFile(file.getParent(), ".vault-", ".tmp");
-            try {
-                NBTUtils.writeCompressed(root, temporary.toFile());
-                Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } finally {
-                Files.deleteIfExists(temporary);
-            }
+            writeVault(file, root);
         }
     }
 
-    public static List<ItemStack> readAllItems(MinecraftServer server, String vaultId) {
-        Path dir = getVaultDirOrNull();
-        if (dir == null) {
-            return Collections.emptyList();
+    static CompoundTag readVault(Path file, String vaultId) throws IOException {
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Missing vault: " + file);
+        CompoundTag root = NBTUtils.readCompressed(file.toFile());
+        if (!vaultId.equals(root.getString("VaultId")) || !(root.get("Items") instanceof ListTag)) {
+            throw new IOException("Invalid vault: " + file);
         }
-        Path file = dir.resolve(vaultId + ".nbt");
-        if (!Files.exists(file)) {
-            return Collections.emptyList();
+        for (Object tag : (ListTag) root.get("Items")) {
+            if (!(tag instanceof CompoundTag)) throw new IOException("Invalid item in vault: " + file);
         }
+        return root;
+    }
+
+    static void writeVault(Path file, CompoundTag root) throws IOException {
+        if (!NBTUtils.writeCompressed(root, file.toFile())) throw new IOException("Failed to write vault: " + file);
+    }
+
+    @Nullable
+    static List<ItemStack> readAllItems(MinecraftServer server, String vaultId) {
         synchronized (lockFor(vaultId)) {
             try {
-                CompoundTag root = NBTUtils.readCompressed(file.toFile());
+                CompoundTag root = readVault(getVaultDir().resolve(vaultId + ".nbt"), vaultId);
                 return readItemsFromRoot(root, server.registryAccess());
-            } catch (Exception e) {
-                LOGGER.warn("Failed to read chunk vault {}: {}", vaultId, e.getMessage());
-                return Collections.emptyList();
+            } catch (IOException | RuntimeException e) {
+                LOGGER.warn("Failed to read chunk vault {}", vaultId, e);
+                return null;
             }
         }
     }
 
-    public static List<ItemStack> readItemsFromRoot(CompoundTag root, HolderLookup.Provider provider) {
+    static List<ItemStack> readItemsFromRoot(CompoundTag root, HolderLookup.Provider provider) throws IOException {
         ListTag list = root.getList("Items", 10);
         List<ItemStack> out = new ArrayList<>(list.size());
         for (int i = 0; i < list.size(); i++) {
             ItemStack st = ItemStack.parseOptional(provider, list.getCompound(i));
-            if (!st.isEmpty()) {
-                out.add(st);
-            }
+            if (st.isEmpty()) throw new IOException("Unreadable item at index " + i);
+            out.add(st);
         }
         return out;
     }
 
-    public static void writeAllItems(MinecraftServer server, String vaultId, List<ItemStack> stacks) {
-        Path dir = getVaultDirOrNull();
-        if (dir == null) {
-            LOGGER.warn("Skip chunk vault rewrite (path not ready): {}", vaultId);
-            return;
-        }
-        Path file = dir.resolve(vaultId + ".nbt");
+    static void writeAllItems(MinecraftServer server, String vaultId, List<ItemStack> stacks) throws IOException {
+        Path file = getVaultDir().resolve(vaultId + ".nbt");
         synchronized (lockFor(vaultId)) {
-            try {
-                if (Files.exists(VaultTransfer.reservation(file))) throw new IOException("Vault in transfer");
-                Files.createDirectories(dir);
-                CompoundTag root = Files.exists(file)
-                        ? NBTUtils.readCompressed(file.toFile())
-                        : new CompoundTag();
-                root.putString("VaultId", vaultId);
+            if (!Files.notExists(VaultTransfer.reservation(file), LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Vault in transfer: " + file);
+            }
+            CompoundTag root = readVault(file, vaultId);
+            // 旧物品无法解码时不能以空箱覆盖或删除原文件。
+            readItemsFromRoot(root, server.registryAccess());
+            ListTag list = new ListTag();
+            for (ItemStack s : stacks) {
+                if (s.isEmpty()) continue;
+                list.add(s.save(server.registryAccess()));
+            }
+            if (list.isEmpty()) {
+                Files.delete(file);
+            } else {
                 root.putLong("UpdatedAt", System.currentTimeMillis());
-                if (!root.contains("CreatedAt")) {
-                    root.putLong("CreatedAt", System.currentTimeMillis());
-                }
-                ListTag list = new ListTag();
-                for (ItemStack s : stacks) {
-                    if (s.isEmpty()) continue;
-                    list.add(s.save(server.registryAccess()));
-                }
                 root.put("Items", list);
-                if (list.isEmpty()) {
-                    Files.deleteIfExists(file);
-                } else {
-                    NBTUtils.writeCompressed(root, file.toFile());
-                }
-            } catch (Exception e) {
-                LOGGER.warn("Failed to rewrite chunk vault {}: {}", vaultId, e.getMessage());
+                writeVault(file, root);
             }
         }
     }
@@ -315,15 +300,23 @@ public final class ChunkVaultStorage {
         Path dir = getVaultDirOrNull();
         if (dir == null || !Files.isDirectory(dir)) return;
         LocalDate cutoff = LocalDate.now().minusDays(days);
-        try {
-            for (Path p : Files.newDirectoryStream(dir, "*.nbt")) {
+        try (java.nio.file.DirectoryStream<Path> files = Files.newDirectoryStream(dir, "*.nbt")) {
+            for (Path p : files) {
                 String name = p.getFileName().toString();
                 if (!name.endsWith(".nbt")) continue;
                 String id = name.substring(0, name.length() - 4);
-                if (ChunkVaultSession.inUse(id) || Files.exists(VaultTransfer.reservation(p))) continue;
+                if (ChunkVaultSession.inUse(id) || !Files.notExists(VaultTransfer.reservation(p), LinkOption.NOFOLLOW_LINKS))
+                    continue;
                 LocalDate fileDay = parseLeadingDate(id);
                 if (fileDay != null && fileDay.isBefore(cutoff)) {
-                    Files.deleteIfExists(p);
+                    try {
+                        CompoundTag root = readVault(p, id);
+                        readItemsFromRoot(root, server.registryAccess());
+                        Files.delete(p);
+                    } catch (IOException | RuntimeException e) {
+                        LOGGER.warn("Cannot safely prune chunk vault {}", id, e);
+                        continue;
+                    }
                     LOGGER.debug("Pruned expired chunk vault file {}", name);
                 }
             }
