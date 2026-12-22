@@ -44,13 +44,14 @@ public final class ChunkVaultSession {
         return OPEN.values().stream().anyMatch(holder -> holder.vaultId.equalsIgnoreCase(vaultId));
     }
 
-    public static void open(ServerPlayer player, String vaultId, int page1Based) {
+    public static boolean open(ServerPlayer player, String vaultId, int page1Based) {
         MinecraftServer server = player.getServer();
-        if (server == null || !ChunkVaultGrants.canOpen(player, vaultId)) return;
+        if (server == null || !ChunkVaultGrants.canOpen(player, vaultId)) return false;
         if (!ChunkVaultStorage.vaultExists(vaultId)) {
-            return;
+            return false;
         }
         List<ItemStack> items = ChunkVaultStorage.readAllItems(server, vaultId);
+        if (items == null) return false;
         List<SimpleContainer> pages = distributeIntoPages(items);
         int total = Math.max(1, pages.size());
         int page = Math.min(Math.max(page1Based, 1), total);
@@ -61,6 +62,7 @@ public final class ChunkVaultSession {
         AotakeSweep.getPlayerChunkVaultId().put(uuid, vaultId);
         AotakeSweep.getPlayerChunkVaultPage().put(uuid, page);
         PacketUtils.sendPacketToPlayer(new ChunkVaultPageSyncToClient(page, total), player);
+        return true;
     }
 
     /**
@@ -87,6 +89,7 @@ public final class ChunkVaultSession {
         }
         if (offset == 0) {
             List<ItemStack> items = ChunkVaultStorage.readAllItems(server, holder.vaultId);
+            if (items == null) return;
             List<SimpleContainer> newPages = distributeIntoPages(items);
             holder.replacePages(newPages);
             int total = Math.max(1, holder.pages.size());
