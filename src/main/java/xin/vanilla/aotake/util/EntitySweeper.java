@@ -174,13 +174,21 @@ public class EntitySweeper {
     public void notifyResult(SweepResult result, CommonConfig.BaseCategory settings) {
         ChunkVaultStorage.flushPending();
 
+        boolean pending = ChunkVaultStorage.hasPending(result.getChunkVaultIds());
         List<ServerPlayerEntity> players = BaniraServer.require(MinecraftServer.class).getPlayerList().getPlayers();
         for (ServerPlayerEntity p : players) {
             String language = AotakeLang.getPlayerLanguage(p);
+            PlayerSweepData playerData = PlayerSweepData.getData(p);
+            if (pending) {
+                if (playerData.isShowSweepResult()) {
+                    MessageUtils.sendNotification(p, AotakeComponent.get().transAuto("transfer_save"),
+                            AotakeNotificationTypes.SWEEP_RESULT_INTERACTIVE);
+                }
+                continue;
+            }
             Component msg = AotakeUtils.getWarningMessage(result.isEmpty() ? "fail" : "success"
                     , language
                     , result);
-            PlayerSweepData playerData = PlayerSweepData.getData(p);
             if (playerData.isShowSweepResult()) {
                 String openCom = "/" + AotakeUtils.getCommand(EnumCommandType.DUSTBIN_OPEN);
                 if (result.isChunkOverloadVault()) {

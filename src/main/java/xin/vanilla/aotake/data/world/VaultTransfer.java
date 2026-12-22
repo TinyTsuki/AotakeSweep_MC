@@ -2,7 +2,6 @@ package xin.vanilla.aotake.data.world;
 
 import net.minecraft.nbt.CompoundNBT;
 import net.minecraft.nbt.ListNBT;
-import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 
@@ -34,16 +33,10 @@ final class VaultTransfer {
     static VaultTransfer open(String id, String selection) throws IOException {
         synchronized (ChunkVaultStorage.lockFor(id)) {
             Path file = ChunkVaultStorage.getVaultDir().resolve(id + ".nbt");
-            if (ChunkVaultSession.inUse(id) || Files.exists(reservation(file))
+            if (ChunkVaultSession.inUse(id) || !Files.notExists(reservation(file), LinkOption.NOFOLLOW_LINKS)
                     || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return null;
-            CompoundNBT root = CompressedStreamTools.readCompressed(file.toFile());
-            ListNBT tags = root.get("Items") instanceof ListNBT ? (ListNBT) root.get("Items") : null;
-            if (!id.equals(root.getString("VaultId")) || tags == null
-                    || (!tags.isEmpty() && !(tags.get(0) instanceof CompoundNBT))) {
-                throw new IOException("Invalid vault: " + id);
-            }
+            CompoundNBT root = ChunkVaultStorage.readVault(file, id);
             List<ItemStack> items = ChunkVaultStorage.readItemsFromRoot(root);
-            if (items.size() != tags.size()) throw new IOException("Unreadable item in vault " + id);
             List<Inventory> pages = ChunkVaultSession.distributeIntoPages(items);
             TransferPages.select(selection, 0, pages.size());
             VaultTransfer vault = new VaultTransfer(file, root, pages);
@@ -56,6 +49,8 @@ final class VaultTransfer {
     void finish(boolean changed) throws IOException {
         synchronized (ChunkVaultStorage.lockFor(root.getString("VaultId"))) {
             Path held = reservation(file);
+            if (!Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) throw new IOException("Conflicting vault " + file);
+            ChunkVaultStorage.readVault(held, root.getString("VaultId"));
             if (changed) {
                 ListNBT items = new ListNBT();
                 for (ItemStack stack : ChunkVaultSession.flattenInventories(pages)) {
@@ -63,15 +58,8 @@ final class VaultTransfer {
                 }
                 root.put("Items", items);
                 root.putLong("UpdatedAt", System.currentTimeMillis());
-                Path temp = Files.createTempFile(file.getParent(), ".transfer-", ".tmp");
-                try {
-                    CompressedStreamTools.writeCompressed(root, temp.toFile());
-                    Files.move(temp, held, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-                } finally {
-                    Files.deleteIfExists(temp);
-                }
+                ChunkVaultStorage.writeVault(held, root);
             }
-            if (Files.exists(file)) throw new IOException("Conflicting vault " + file);
             Files.move(held, file, StandardCopyOption.ATOMIC_MOVE);
         }
     }

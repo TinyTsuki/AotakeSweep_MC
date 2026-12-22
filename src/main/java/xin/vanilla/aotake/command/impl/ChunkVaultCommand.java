@@ -123,8 +123,7 @@ public final class ChunkVaultCommand {
             MessageUtils.sendNotification(player, AotakeComponent.get().transAuto("chunk_vault_not_found", vaultId), AotakeNotificationTypes.DUSTBIN);
             return 0;
         }
-        ChunkVaultSession.open(player, vaultId, page);
-        return 1;
+        return ChunkVaultSession.open(player, vaultId, page) ? 1 : 0;
     }
 
     private static int grant(CommandContext<CommandSource> context, String vaultId, Collection<ServerPlayerEntity> targets) throws CommandSyntaxException {
