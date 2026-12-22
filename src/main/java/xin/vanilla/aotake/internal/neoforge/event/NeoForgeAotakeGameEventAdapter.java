@@ -2,6 +2,7 @@ package xin.vanilla.aotake.internal.neoforge.event;
 
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import xin.vanilla.aotake.command.impl.TransferCommand;
 import xin.vanilla.aotake.data.world.WorldTransfer;
@@ -44,6 +45,7 @@ public final class NeoForgeAotakeGameEventAdapter {
                 EventHandlerProxy.onServerTick(event));
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post event) -> WorldTransfer.tick(event.getServer(), false));
         NeoForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> WorldTransfer.tick(event.getServer(), true));
+        NeoForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> EventHandlerProxy.onServerStopped());
         NeoForge.EVENT_BUS.addListener((LevelTickEvent.Pre event) ->
                 EventHandlerProxy.onWorldTick(event));
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickItem event) ->
