@@ -5,6 +5,7 @@ import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -44,6 +45,7 @@ public final class ForgeAotakeGameEventAdapter {
             if (event.phase == TickEvent.Phase.END) WorldTransfer.tick(event.getServer(), false);
         });
         MinecraftForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> WorldTransfer.tick(event.getServer(), true));
+        MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> EventHandlerProxy.onServerStopped());
         MinecraftForge.EVENT_BUS.addListener((TickEvent.LevelTickEvent event) ->
                 EventHandlerProxy.onWorldTick(event));
         MinecraftForge.EVENT_BUS.addListener((PlayerInteractEvent.RightClickItem event) ->
