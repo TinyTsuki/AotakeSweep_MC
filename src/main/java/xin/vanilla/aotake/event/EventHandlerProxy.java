@@ -601,12 +601,23 @@ public class EventHandlerProxy {
         if (event.getPlayer() instanceof ServerPlayer) {
             ChunkVaultSession.onPlayerDisconnected((ServerPlayer) event.getPlayer());
             PlayerUtils.removeRemoteClientDataStatus((ServerPlayer) event.getPlayer());
-            ghostStates.remove(event.getEntity().getStringUUID());
+            String uuid = event.getEntity().getStringUUID();
+            ghostStates.remove(uuid);
+            suppressUseItemTick.remove(uuid);
+            lastCatchTick.remove(uuid);
+            lastUseEntityTick.remove(uuid);
         } else {
             AotakeSweep.getClientServerTime().key(0L).value(0L);
             AotakeSweep.getSweepTime().key(0L).value(0L);
             AotakeSweep.setClientCachedPlayerSweepPrefs(true, true);
         }
+    }
+
+    // 整合服切换存档时会复用进程，旧世界的 tick 不能影响下一次交互。
+    public static void onServerStopped() {
+        suppressUseItemTick.clear();
+        lastCatchTick.clear();
+        lastUseEntityTick.clear();
     }
 
     private static void startGhost(ServerPlayer target, ServerPlayer holder) {
