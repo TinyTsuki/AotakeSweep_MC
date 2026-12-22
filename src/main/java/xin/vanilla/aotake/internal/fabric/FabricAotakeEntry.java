@@ -31,6 +31,7 @@ public final class FabricAotakeEntry implements ModInitializer {
                 ? TransferCommand.use(player, hand, hit) : EventHandlerProxy.onRightBlock(player, level, hand, hit));
         ServerTickEvents.END_SERVER_TICK.register(server -> WorldTransfer.tick(server, false));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> WorldTransfer.tick(server, true));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> EventHandlerProxy.onServerStopped());
         UseEntityCallback.EVENT.register(EventHandlerProxy::onRightEntity);
         ServerTickEvents.START_WORLD_TICK.register(EventHandlerProxy::onWorldTick);
         BaniraEventBus.PlayerEvents.onLoggedOut(event -> {

@@ -525,7 +525,14 @@ public class EventHandlerProxy {
         if (player == null) return;
         ChunkVaultSession.onPlayerDisconnected(player);
         PlayerUtils.removeRemoteClientDataStatus(player);
-        ghostStates.remove(player.getStringUUID());
+        String uuid = player.getStringUUID();
+        ghostStates.remove(uuid);
+        lastHandledEntityUseTick.remove(uuid);
+    }
+
+    // 整合服切换存档时会复用进程，旧世界的 tick 不能影响下一次交互。
+    public static void onServerStopped() {
+        lastHandledEntityUseTick.clear();
     }
 
     private static void startGhost(ServerPlayer target, ServerPlayer holder) {
